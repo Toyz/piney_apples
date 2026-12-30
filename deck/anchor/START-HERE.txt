@@ -1,0 +1,39 @@
+Piney Deck • Anchor 1 • US Infection • Steam Deck / Linux x86-64
+December 26, 2026  |  Toyz 089650c  |  3×  |  60 Hz display target
+
+Extract PineyDeckAnchor beside PineyDeckOrbit. Keep the previous folders.
+In Dolphin, open PineyDeckAnchor. Right-click an empty area and choose
+Open Terminal Here. Pick one command. No chmod is needed.
+
+    bash PlayAnchor.sh Wide          Start here to revisit the field
+    bash PlayControl.sh Wide         Same engine, Orbit behavior
+    bash PlayAnchor.sh               Regular 4:3
+    bash PlayAnchor.sh Wide NoLog    Play without recording
+
+Wide and NoLog work on either launcher. The first play can take several
+minutes and disk space for another game data copy. Both launchers share
+a separate anchor-profile. On first launch, the kit copies your earlier
+slot 1 and settings, preferring Orbit, then Return, then older kits.
+Later sessions use Anchor's own progress. It never syncs saves back.
+
+A short test is enough
+
+1. In a field, run straight for ten seconds. Look at the dust after your
+   foot leaves the ground. Try it again with a slow camera turn.
+2. Use a buff or find an existing status symbol over a character. Walk
+   sideways and pan. Does it slide, stick to the character, or blink?
+3. Cast one heal and one attack spell if convenient. Watch the first
+   flash, travelling effect, and impact. Do not worry about finding
+   every possible status in one run.
+4. Near the dungeon doorway, stand still, zoom out and turn both ways.
+   Keep the same shape and zoom in Control if you repeat a section.
+   Watch for the camera being pulled toward the character.
+
+Double-tap fast-forward just AFTER a hitch, releasing between presses.
+Aim for both taps within one second. Play five more seconds normally.
+Tracing lasts up to 15 minutes after entering play. Menus count. Quit
+normally and let the report finish. Zip only results/. Keep private/,
+game files and memory cards local. Note what was on screen at a marker.
+
+NoLog turns off the performance reports and markers. Normal private
+startup diagnostics remain separate. Use bash Check.sh if graphics fail.

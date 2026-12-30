@@ -1,0 +1,46 @@
+Piney Deck • Stride 1.1
+Steam Deck / Linux x86-64 • US Infection • 60 Hz display • 3× render scale
+
+Extract PineyDeckStrideFix beside the old PineyDeckStride folder.
+Keep the old Clock cache and saves. The first launch regenerates Stride's
+tables from your cached Infection files or the original installation.
+Allow space for another copy and a few minutes for verification. Both
+launchers reuse this new copy. In Dolphin, open PineyDeckStrideFix,
+right-click an empty spot and choose Open Terminal Here.
+
+Run one command at a time. Quit the game normally between runs.
+
+  bash PlayControl.sh
+  bash PlayStride.sh
+
+Use the Control in THIS folder. Both have Toyz's latest shadow changes
+as of 4e45080 and the same Deck features, plus new measurements.
+Stride alone tries to keep moving an intact pose when a joint fails.
+If time is short, just PlayStride is useful.
+
+1. Load the same save. Stand still for five seconds in an open area.
+2. At normal speed, run straight for 10–15 seconds without touching
+   the camera. A long dungeon corridor or open field is ideal.
+   Turn around, stop briefly, and run back. If possible do one pass
+   on hard ground and another on grass. Avoid combat for this part.
+3. Watch the character's body, feet, dust, and shadow. If you see a
+   hitch, double-tap fast-forward when safe, releasing between presses
+   within a second. Then return to normal speed for at least five seconds.
+   If it keeps repeating, one marker after the run is enough.
+4. Optional check in town. Pass the three NPCs and pan toward the bridge.
+   No need to repeat the light test.
+5. Quit normally. Wait for the summary. After both runs zip only results/
+   and tell us which felt better, where, and whether any limbs stretched,
+   feet slid or shadows detached. Leave private/ and saves out of the ZIP.
+
+Logging begins in the playable field and lasts up to six minutes or
+30,000 redraws. Menus count. If the log expires, exit and relaunch.
+
+Both Play modes share a separate Stride save. On first Play, slot 1 and
+available settings are copied in order of preference from Scenery,
+Shadow, Pivot, Cache, Clock or Preview. Future launches reuse that copy.
+Default folder under ~/.local/share/piney-deck-clock/stride-profile/.
+XDG_DATA_HOME overrides ~/.local/share. TryStride.sh can run a no-card
+town trial with events and R3 disabled. Check.sh is a synthetic GPU test.
+Scripts try to restore the executable bits on the two programs in lib/.
+Keep the folder under Home if your external drive blocks execution.

@@ -8,6 +8,7 @@
 
 mod draw;
 mod gif;
+pub mod sample;
 mod vu1;
 
 use piney_data::cc::MINUS_ONE;
@@ -34,6 +35,11 @@ const ZURE: [[i32; 2]; 10] =
 /// A volume `AddPacket` took: its mesh and what `Draw` sent VU1.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Cast {
+    /// Render provenance only, discarded on load.
+    #[serde(skip)]
+    chest: Option<sample::Chest>,
+    #[serde(skip)]
+    owner: Option<sample::Owner>,
     mesh: KeyedSync<ShadowMesh>,
     setup: Setup,
 }
@@ -239,7 +245,10 @@ impl Shadows {
             th: pk.height.trailing_zeros() as u8,
         };
         if let Some(setup) = draw(mesh, &v, &p, alpha_blend(), &mut self.vf21) {
-            pk.add(self.alpha.min(128), Cast { mesh: mesh.clone(), setup });
+            pk.add(
+                self.alpha.min(128),
+                Cast { owner: sample::OWNER.get(), chest: sample::CHEST.get(), mesh: mesh.clone(), setup },
+            );
         }
     }
 
@@ -254,7 +263,7 @@ impl Shadows {
         let mut out: Vec<(i16, Cmd)> = self
             .packets
             .iter_mut()
-            .filter_map(|p| Some((p.layer, Cmd::Shadow(Box::new(p.take(rect, carry, add)?)))))
+            .filter_map(|p| Some((p.layer, Cmd::Shadow(Box::new(sample::take(p, rect, carry, add)?)))))
             .collect();
         out.reverse();
         out
@@ -279,7 +288,7 @@ mod tests {
             offset: [0; 2],
         };
         let key = piney_data::shadow::ShadowKey { file: Default::default(), object: 0 };
-        Cast { mesh: KeyedSync::made_by(key, |_| Ok(ShadowMesh::default())).unwrap(), setup }
+        Cast { owner: None, chest: None, mesh: KeyedSync::made_by(key, |_| Ok(ShadowMesh::default())).unwrap(), setup }
     }
 
     /// `GetPacketList`: one group per alpha, kept in descending alpha; the
@@ -366,6 +375,73 @@ mod tests {
         }
         assert!(touched > 0);
         assert!(count.iter().all(|&n| n == 0));
+
+        let key = piney_data::shadow::ShadowKey { file: Default::default(), object: 7 };
+        let data = KeyedSync::made_by(key, |_| Ok(mesh)).unwrap();
+        let make = |delta: f32, copies: usize| {
+            let mut packet = ShadowPacket::new(2, 256, 256, 48);
+            let mut setup = setup;
+            setup.m[3][0] = k(f32::from_bits(setup.m[3][0]) + delta * 500.);
+            for _ in 0..copies {
+                packet.add(128, Cast { owner: None, chest: None, mesh: data.clone(), setup });
+            }
+            let pass = sample::take(&mut packet, [0., 0., 512., 448.], &mut Vu1Carry::default(), 0x48).unwrap();
+            let mut frame = piney_render::Frame::new();
+            frame.cmds.push(Cmd::Shadow(Box::new(pass)));
+            frame
+        };
+        let mut history = sample::History::default();
+        let old = history.capture(|| make(0., 1));
+        let new = history.capture(|| make(8., 1));
+        let mut mid = new.clone();
+        assert_eq!(history.apply(&old, &mut mid).changed_passes, 1);
+        assert_eq!(mid, make(4., 1));
+        assert_ne!(mid, new);
+        assert_eq!(new, make(8., 1));
+        let mut duplicate = history.capture(|| make(10., 2));
+        assert_eq!(history.apply(&new, &mut duplicate).ambiguous, 2);
+        assert_eq!(duplicate, make(10., 2));
+        let mut owned = ShadowPacket::new(2, 256, 256, 48);
+        for id in 0..2 {
+            owned.add(
+                128,
+                Cast { owner: Some(sample::Owner::Enemy(id, 12, false)), chest: None, mesh: data.clone(), setup },
+            );
+        }
+        let target = &owned.groups[0].casts[0];
+        assert!(sample::single(&owned, target, true, false).is_none());
+        assert!(sample::single(&owned, target, true, true).is_some());
+        let mut dead = target.clone();
+        dead.owner = Some(sample::Owner::Enemy(0, 12, true));
+        assert!(sample::single(&owned, &dead, true, true).is_none());
+        let duplicate = target.clone();
+        owned.add(128, duplicate.clone());
+        assert!(sample::single(&owned, &duplicate, true, true).is_none());
+        let mut absent = make(12., 1);
+        assert_eq!(history.apply(&new, &mut absent).unpaired, 1);
+        assert_eq!(absent, make(12., 1));
+
+        // Two boxes, same mesh. The original matcher must still refuse
+        // this case while Ripple can distinguish their field owners.
+        let boxes = |delta: f32, moved: bool| {
+            let mut packet = ShadowPacket::new(2, 256, 256, 48);
+            for id in 0..2 {
+                let mut setup = setup;
+                setup.m[3][0] = k(f32::from_bits(setup.m[3][0]) + delta * 500.);
+                let chest = Some((id, 0, [id, 0, 0, u32::from(moved && id == 1)]));
+                packet.add(128, Cast { owner: None, chest, mesh: data.clone(), setup });
+            }
+            let pass = sample::take(&mut packet, [0., 0., 512., 448.], &mut Vu1Carry::default(), 0x48).unwrap();
+            let mut frame = piney_render::Frame::new();
+            frame.cmds.push(Cmd::Shadow(Box::new(pass)));
+            frame
+        };
+        let a = history.capture(|| boxes(0., false));
+        let b = history.capture(|| boxes(8., false));
+        assert_eq!(history.sample(&a, &mut b.clone(), false).boxes, [2, 0, 0]);
+        assert_eq!(history.sample(&a, &mut b.clone(), true).boxes, [2, 2, 2]);
+        let mut c = history.capture(|| boxes(10., true));
+        assert_eq!(history.sample(&b, &mut c, true).boxes, [2, 1, 1]);
     }
 
     /// `ccObj::Draw` before the shadow: `ccModel::Draw`'s check leaves the

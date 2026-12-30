@@ -1,0 +1,32 @@
+Piney Deck • Return 1 • Linux x86-64 • US Infection • 60 Hz • 3×
+
+Extract PineyDeckReturn beside PineyDeckStrideFix. In Dolphin, open the
+new folder, right-click an empty spot and choose Open Terminal Here.
+
+Run one at a time. Quit normally between runs. Use the same save and route.
+
+  bash PlayReference.sh
+  bash PlayReturn.sh
+
+If you have time for only one, use PlayReturn. Both keep the movement
+settings from PlayStride, including the joint fallback. Only Return eases the
+camera back out after a large obstruction clears.
+
+1. In a field or dungeon, stand near a pillar, tree or wall. Zoom out and
+   release zoom. Stay still. Turn the camera steadily around the player,
+   then reverse. Watch how it moves back out as the obstacle clears.
+2. In an outdoor field, run straight toward distant ground for 15 seconds
+   with the camera steady. Stop and turn in the open for comparison.
+3. Double-tap fast-forward just AFTER a hitch or pop. Release it between
+   presses within one second. Give it five normal seconds afterward.
+   A brief note like "pillar" or "ground" helps match the taps to the test.
+4. Quit normally and wait for the summary. Zip only results/ after both.
+   Report any new camera lag, clipping or effects that slide. If the summary
+   says zero adjusted steps in Return, the camera change never engaged.
+
+Logging covers the first six minutes after entering play, including menus.
+Both launchers use a new shared copy of the Stride card on first run, with
+earlier Deck cards as fallback. Default location under
+~/.local/share/piney-deck-clock/return-profile/. Keep the earlier folders.
+The builder and data format are the same as Stride 1.1. Keep the verified
+cache. If missing, it may take several minutes and space for another copy.

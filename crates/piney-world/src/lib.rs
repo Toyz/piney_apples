@@ -18,6 +18,7 @@ pub mod camera;
 pub mod carry;
 pub mod chara;
 pub mod combat;
+pub mod deck_probe;
 pub mod draw;
 pub mod dungeon;
 pub mod ee;

@@ -12,3 +12,34 @@ __pycache__/
 *.pyc
 /.claude/worktrees/
 /dist
+
+# Local Deck preview binaries, staging output and timing files.
+/deck/results/
+/deck/private/
+/deck/lib/piney-snow
+/deck/lib/piney-snow.*
+/deck/lib/piney-game
+/deck/lib/piney-game.*
+/deck/licenses/
+/deck/SHA256SUMS
+/piney-apples-data/
+/deck/piney-apples-data/
+/deck/cache/results/
+/deck/cache/private/
+/deck/cache/lib/piney-build
+/deck/cache/lib/piney-game
+/deck/cache/piney-apples-data/
+
+# Deck Shadow comparison output and locally installed programs.
+/deck/shadow/results/
+/deck/shadow/private/
+/deck/shadow/lib/piney-build
+/deck/shadow/lib/piney-game
+/deck/shadow/piney-apples-data/
+
+# Private Deck Stride output, local tools and game data.
+/deck/stride/results/
+/deck/stride/private/
+/deck/stride/lib/piney-build
+/deck/stride/lib/piney-game
+/deck/stride/piney-apples-data/

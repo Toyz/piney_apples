@@ -56,7 +56,7 @@ tracing-subscriber.workspace = true
 flate2.workspace = true
 
 # The thread's CPU time, for the frame measurement.
-[target.'cfg(unix)'.dev-dependencies]
+[target.'cfg(unix)'.dependencies]
 rustix = { version = "1", features = ["time"] }
 
 [lints]

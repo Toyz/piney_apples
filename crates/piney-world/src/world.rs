@@ -2997,6 +2997,17 @@ impl World {
         if let Some(eye) = self.eye {
             self.camera.set(crate::eye::raw(eye.at));
         }
+        // Optional Deck view only. Combat, collision and the listener have
+        // already taken the stock camera. Restore it before particle updates.
+        let base = (self.camera.world_view, self.camera.world_screen);
+        let adjusted = crate::deck_probe::projection(
+            &self.camera,
+            self.carry.scene.area,
+            awake && drawn && !self.menu_open && self.eye.is_none(),
+        );
+        if let Some(m) = adjusted {
+            (self.camera.world_view, self.camera.world_screen) = m;
+        }
         let to_screen = draw::screen(&self.camera.world_screen);
         if self.solids {
             let eye = self.eye();
@@ -3066,6 +3077,7 @@ impl World {
             if awake {
                 let mut puffs: Vec<MapEvent> = events.iter().filter(|e| e.is_smoke()).copied().collect();
                 puffs.extend(smoke.drain(..).map(MapEvent::Smoke));
+                crate::deck_probe::observe(|p| p.smoke += puffs.len());
                 self.fx.smoke(&puffs);
             }
             self.ambient_calls.extend(events.into_iter().filter(|e| !e.is_smoke()));
@@ -3073,11 +3085,20 @@ impl World {
                 self.story_request(r);
             }
         }
+        if adjusted.is_some() {
+            (self.camera.world_view, self.camera.world_screen) = base;
+        }
         // ccThParticle (98): the smoke just started moves this frame.
         if awake {
             self.with_cast(|c, w| w.particle_task(&cpad, c));
         }
+        if let Some(m) = adjusted {
+            (self.camera.world_view, self.camera.world_screen) = m;
+        }
         self.with_fx_view(|fx, view| fx.draw_particles(view, ctx));
+        if adjusted.is_some() {
+            (self.camera.world_view, self.camera.world_screen) = base;
+        }
     }
 
     /// The effects' view of the battle (its scene, entry control, actors,
@@ -3593,6 +3614,21 @@ impl World {
         let mut drawn: Vec<_> = self.combat.cast.actors.iter().filter(|(_, a)| a.drawn && !asleep(a)).collect();
         drawn.sort_by_key(|(_, a)| !party(a));
         for (&who, a) in drawn {
+            // Equal meshes can belong to different actors. Never bridge a
+            // death transition or a recycled, relocated static prop.
+            use piney_desktop::draw::shadow::sample::{Owner, scope};
+            let _owner = scope(match a.look {
+                Look::Enemy(row) => self
+                    .combat
+                    .scene
+                    .chars
+                    .get(who)
+                    .map(|ch| Owner::Enemy(who, row, ch.cond[piney_battle::param::cond::DEAD] != 0)),
+                Look::Gimmick(row) => Some(Owner::Object(who, row, a.ch.pos)),
+                Look::Kite => Some(Owner::Party(who, -1)),
+                Look::Member(row) => Some(Owner::Party(who, row)),
+                _ => None,
+            });
             let seen = match a.look {
                 Look::Enemy(_) => Some(lit.enemy(who)),
                 Look::Boss => Some(lit.boss()),
@@ -3679,9 +3715,16 @@ impl World {
                         fog: a.ch.blend.into(),
                         ..BodyLook::new(ee::f(a.alpha), lights)
                     };
-                    draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |layers| {
-                        a.ch.body.draw_char(layers, to_screen, &a.ch.play, a.ch.pos, a.ch.dirc, &look)
-                    });
+                    let mut draw = || {
+                        draw::char_shadow(&mut ctx.layers, a.shadow, a.ch.height, |layers| {
+                            a.ch.body.draw_char(layers, to_screen, &a.ch.play, a.ch.pos, a.ch.dirc, &look)
+                        })
+                    };
+                    if let Look::Gimmick(row @ (0 | 1)) = a.look {
+                        piney_desktop::draw::shadow::sample::with_chest((who as u32, row, a.ch.pos), draw);
+                    } else {
+                        draw();
+                    }
                 }
             }
         }

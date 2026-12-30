@@ -1,0 +1,101 @@
+Piney Deck Field  /  US .hack//Infection
+Unofficial Steam Deck experiment based on Toyz's Piney Apples
+Use your own installed game data.
+
+FIRST RUN FROM A SOURCE CHECKOUT
+
+1. Follow the build and install instructions in DECK.md in the project
+   root. All shortcuts in this folder use the same lib/piney-game binary.
+
+2. Close any other Piney session. Open the deck folder in Dolphin, then
+   right-click empty space and choose Open Terminal Here. If your game
+   data is next to the deck folder, run
+
+       ./PlayPaced.sh
+
+   If your data is elsewhere, set its location for this terminal first.
+   Replace the example path with the folder holding infection.disc and
+   chunks.pak. You can drag that folder into Konsole to get its path.
+
+       export PINEY_GAME_DIR="/path/to/piney-apples-data/game"
+       ./PlayPaced.sh
+
+3. Load your save normally. Play30, Play60, PlayPaced and PlaySnow use the
+   same writable Preview card. Close one game before starting another.
+   Keep your Steam Input gamepad layout. To use Gaming Mode, add the
+   script as a non-Steam game and leave Proton off. For a custom folder,
+   set launch options to PINEY_GAME_DIR="/your/path/game" %command%
+
+COMPARISONS
+
+TryPaced.sh starts at Mac Anu with 3x Modern and the original district
+detail. TryPaced2x.sh uses 2x. TryCamera.sh omits the paced handoff.
+Compare the same bridge and NPC camera sweep with a 60 Hz display and
+the Steam limiter off. Use the right stick or I and K to zoom. Escape
+exits. For original poses at 3x, run ./TryPaced.sh 3 exact.
+
+Try30.sh and Try60.sh keep the Preview 1 comparison. Play30.sh and
+Play60.sh are their regular play versions. These four shortcuts take
+scale and detail, for example ./Try60.sh 3 full. Compare.sh runs the
+offscreen renderer benchmark. Check.sh runs a graphics check.
+
+OPTIONAL SNOW TEST
+
+PlaySnow.sh loads your Preview save. It enables snow smoothing
+with the same pacing and graphics settings. The first time it finds an
+existing Preview card, it makes a one-time backup. Later saves go to the
+live Preview card. The backup is not a rolling copy.
+
+Use a snowy field you know. Stand still for a moment, turn the camera,
+then run. Look at the flakes against a dark wall or tree. Compare with
+PlayPaced.sh if you like. For fresh starts without a memory card use
+TryPaced.sh and TrySnow.sh. These trials disable story events and R3
+fast-forward. A snowy field is not guaranteed at a random destination.
+
+Snow smoothing is experimental. It does not change weather speed, the
+number of flakes, encounter logic, saves or combat speed. Newly visible,
+respawned or uncertain flakes can still move in steps. Other effects keep
+their original updates. Use PlayPaced.sh for the previous look.
+
+OPTIONAL IMPORT FROM AN EXTERNAL CARD
+
+Only use PlayFromCard.sh if the save is still on another card. This opens
+a different profile. In Desktop Mode, launch it and choose a compatible
+PS2 card image or dhdataNN slot file. A .mcd file must contain a supported
+PS2 card image. The extension alone does not guarantee compatibility.
+A PCSX2 .ps2 image, folder card or exported save folder can also work.
+For a folder, open a terminal in the deck folder, type ./PlayFromCard.sh
+followed by a space, drag the source folder into Konsole and press Enter.
+
+On success the game starts with a separate imported copy. Launch
+PlayFromCard.sh again with no arguments to continue that copy. It will
+never re-import over progress or write into the original card. Select an
+Infection save for this US volume 1 build. PlayPaced and PlaySnow continue
+using your Preview card. Never drop an image directly into slot1.
+
+DEFAULT FOLDERS ON THE DECK
+
+Preview card     ~/.local/share/piney-deck-preview/memcard/slot1/
+First backup     ~/.local/share/piney-deck-preview/before-snow/slot1/
+External copy    ~/.local/share/piney-deck-import/memcard/slot1/
+
+A custom XDG_DATA_HOME replaces ~/.local/share. Use Ctrl+H in Dolphin to
+show hidden folders. Keep these folders if removing the kit.
+
+NOTES AND DIAGNOSTICS
+
+../FIELD-NOTES.md contains the test results, snow code locations and backlog.
+The results folder holds timing tables and summaries. Keep private/
+and all local.log files on the Deck. Preview 1 shortcuts put their logs
+under results/. Data stays local. Exit normally so reports are saved.
+Capture lasts up to three minutes. PlayPaced, PlaySnow and PlayFromCard
+begin recording in the first eligible play area.
+The Snow summary counts actual flake midpoints during that recording.
+
+If execution is denied, run this once inside the deck folder.
+
+    chmod +x ./*.sh lib/*.sh lib/piney-game
+
+GPU timestamp collection can be disabled with PINEY_NO_TIMESTAMPS=1
+before a launch command. The graphics check cannot verify the frame rate
+during gameplay.

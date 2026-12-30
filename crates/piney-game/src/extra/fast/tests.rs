@@ -333,3 +333,13 @@ fn a_fast_recording_replays_without_it() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_marker_counts_presses_not_held_ticks() {
+    for how in [How::Hold, How::Toggle] {
+        let mut f = FastForward::new(Config { how, speed: Speed::Times(3), key: None, button: None });
+        let hits = [false, true, true, false, true, false].map(|down| f.see(down, &mut Raw::default()));
+        assert_eq!(hits, [false, true, false, false, true, false]);
+        assert_eq!(f.speed(), None);
+    }
+}

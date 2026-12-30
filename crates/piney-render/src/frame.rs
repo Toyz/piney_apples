@@ -837,6 +837,9 @@ pub struct MmatDraw {
     /// `(S + row) / 256` of the texture), the animated `ccMaterial::u/v`
     /// (`(u >> 4) & 0xff`).
     pub uv_row: [u8; 2],
+    /// Half units for a presentation-only modern water sample. Never saved.
+    #[serde(skip)]
+    pub uv_half: [bool; 2],
 }
 
 /// Fog with a constant coefficient: `C = (Cs * f + colour * (0xff - f)) >> 8`

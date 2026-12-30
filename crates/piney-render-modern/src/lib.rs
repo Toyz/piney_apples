@@ -174,7 +174,7 @@ impl<'a> Gathered<'a> {
             fog: carried.fog,
             region: carried.region,
             alpha: d.alpha,
-            uv_row: d.uv_row.map(|v| f32::from(v) / 256.0),
+            uv_row: std::array::from_fn(|i| (f32::from(d.uv_row[i]) + if d.uv_half[i] { 0.5 } else { 0. }) / 256.0),
             div_z,
             pad: 0.0,
         });

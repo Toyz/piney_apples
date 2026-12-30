@@ -434,6 +434,25 @@ impl ShadowGpu {
     pub fn run(&mut self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: Target, pass: &ShadowPass) {
         let Target { frame, depth: frame_depth, size: frame_size, scale } = target;
         let (w, h) = (u32::from(pass.width), u32::from(pass.height));
+        // Optional GPU-only coverage experiment. Preserve the volume,
+        // depth, screen rectangle and blur offsets in native screen units.
+        static SCALE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+        let factor = if w <= 256 && h <= 256 {
+            *SCALE.get_or_init(|| {
+                let legacy = std::env::var("PINEY_EMBER_FINE_SHADOWS").as_deref() == Ok("1");
+                match std::env::var("PINEY_SHADOW_SCALE").as_deref() {
+                    Ok("1") => 1,
+                    Ok("2") => 2,
+                    Ok("3") => 3,
+                    Ok("4") => 4,
+                    _ if legacy => 2,
+                    _ => 1,
+                }
+            })
+        } else {
+            1
+        };
+        let (w, h) = (w * factor, h * factor);
         let [x0, y0, x1, y1] = pass.rect;
         if w == 0 || h == 0 || x1 <= x0 || y1 <= y0 {
             return;
@@ -462,7 +481,11 @@ impl ShadowGpu {
         // The GS takes a pixel whose corner is inside; wgpu, whose centre is:
         // half a pixel over.
         let corner = |t: &ShadowTri, k: usize| CountVertex {
-            clip: to_clip(t.xy[k][0] as f32 / 16.0 + 0.5, t.xy[k][1] as f32 / 16.0 + 0.5, t.z[k] as f32),
+            clip: to_clip(
+                t.xy[k][0] as f32 * factor as f32 / 16.0 + 0.5,
+                t.xy[k][1] as f32 * factor as f32 / 16.0 + 0.5,
+                t.z[k] as f32,
+            ),
             sign: if t.add { 1.0 } else { -1.0 },
         };
         let polygons: Vec<CountVertex> =

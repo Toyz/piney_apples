@@ -539,7 +539,7 @@ pub(crate) fn text_width(fonts: &Fonts, s: &[u8], scale: u32) -> u32 {
 
 /// `s` in pieces no wider than `room` pixels: broken at its spaces (which
 /// are dropped at a break), a word wider than `room` at its letters.
-fn wrap(fonts: &Fonts, s: &[u8], room: u32, scale: u32) -> Vec<Vec<u8>> {
+pub(crate) fn wrap(fonts: &Fonts, s: &[u8], room: u32, scale: u32) -> Vec<Vec<u8>> {
     let mut out = Vec::new();
     let mut row: Vec<u8> = Vec::new();
     let mut w = 0;

@@ -1,0 +1,30 @@
+Piney Deck • Journal 1 • US Infection • Linux x86-64
+
+Using the GitHub journal-1-linux branch? Download that branch as a ZIP,
+extract it, then open Konsole in the extracted repository and run
+
+  bash Unpack-Journal.sh
+
+Already have PineyDeck-Journal60-Linux.tar.gz? Extract it directly.
+
+Open PineyDeckJournal in Dolphin, right-click inside and open a terminal.
+For your usual wide view, run
+
+  bash PlayJournal.sh Wide
+
+First launch may take several minutes to prepare your own data. Keep your
+old kit and data in place. Both shortcuts share a new journal-profile,
+copied once from Ripple if available. No game assets or saves are included.
+
+Try the three NPCs in Mac Anu. Watch a bubble disappear and talk to one.
+Hold the left stick button (L3), tap D-pad Up and release both. Or press F4.
+Up/down scroll, left/right switch filters, LB/RB flip pages. B closes.
+The clock counts game time since launch. Reading pauses the game and audio.
+Quit clears history. This version focuses on dialogue and speech bubbles.
+
+  bash PlayJournal.sh Wide NoLog     Keep history, skip performance tracing
+  bash PlayControl.sh Wide           Same rendering, no journal
+
+Omit Wide for 4:3. With tracing on, double-tap fast-forward immediately
+after a hitch. Quit normally and share only results, never private.
+See README.md for details.

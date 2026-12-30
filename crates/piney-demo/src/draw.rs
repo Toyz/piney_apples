@@ -90,6 +90,7 @@ fn draw_instance(ctx: &mut Ctx, view: &View, file: &SceneFile, inst: &Instance, 
             alpha_ref: (f32::from(mm.aref) * t) as u8,
             wrap: if mm.tex_flag & TEX_FLAG_CLAMP != 0 { Wrap::Clamp } else { Wrap::Repeat },
             // No title animation has material (texture offset) records.
+            uv_half: [false; 2],
             uv_row: [0, 0],
         };
         if translucent { sorted.push(draw) } else { opaque.push(draw) }

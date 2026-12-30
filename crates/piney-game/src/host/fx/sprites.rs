@@ -91,6 +91,41 @@ impl EffSprites {
         if let Some(c) = s.colour {
             e.color = c;
         }
-        e.render(assets, layers, s.layer, s.pattern, cam);
+        let lamp = crate::deck::glow::watching(s);
+        let snow = crate::deck::snow::watching(s);
+        if !lamp && !snow {
+            crate::deck::anchor::ambient(s);
+        }
+        let flare = if s.file == "town_z" {
+            s.eff.strip_prefix("EFF_sflenz_").and_then(|n| n.parse::<usize>().ok()).filter(|n| (1..=6).contains(n))
+        } else {
+            None
+        };
+        if lamp || snow || s.cloud_slot.is_some() || flare.is_some() {
+            // Mirror Eff::render's packet and sorting exactly. A culled flake
+            // still consumes its place in the source batch.
+            let packet = e
+                .packet(assets, s.pattern, cam)
+                .and_then(|p| p.gs.map(|g| (f32::from_bits(p.key), g.prim(&assets.files[e.file].stem))));
+            let captured = packet.as_ref().map(|(_, prim)| prim);
+            if let Some(n) = flare {
+                if let Some(p) = captured {
+                    crate::deck::anchor::flare(n, s, p);
+                }
+            } else if let Some(slot) = s.cloud_slot {
+                if let Some(p) = captured {
+                    crate::deck::anchor::cloud(slot, s, p);
+                }
+            } else if lamp {
+                crate::deck::glow::remember(s, captured)
+            } else {
+                crate::deck::snow::remember(s, captured)
+            }
+            if let Some((key, prim)) = packet {
+                layers.sorted(s.layer, key, piney_render::Cmd::Prim(prim));
+            }
+        } else {
+            e.render(assets, layers, s.layer, s.pattern, cam);
+        }
     }
 }

@@ -84,7 +84,8 @@ pub(super) fn laid(m: &ModelDraw, model: &Model) -> Option<ModelDraw> {
         st.extend((0..).zip(&mesh.uvs).map(|(k, uv)| (n, k, [whole(uv[0], u), whole(uv[1], v)])));
     }
     let edits = Some(SharedSync::new(VertexEdits { st, ..VertexEdits::clone(edits) }));
-    let mmats = m.mmats.iter().map(|d| MmatDraw { wrap: Wrap::Clamp, uv_row: [0; 2], ..*d }).collect();
+    let mmats =
+        m.mmats.iter().map(|d| MmatDraw { wrap: Wrap::Clamp, uv_row: [0; 2], uv_half: [false; 2], ..*d }).collect();
     Some(ModelDraw { edits, mmats, ..m.clone() })
 }
 

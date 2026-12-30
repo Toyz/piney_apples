@@ -1044,7 +1044,10 @@ impl piney_battle::party::collide::Bodies for Hits {
 
 impl crate::camera::CameraHits for Hits {
     fn line(&mut self, sp: V4, ep: V4) -> Option<(V4, F)> {
-        Hits::line(self, sp, ep, CAMERA_MASK, 0)
+        let hit = Hits::line(self, sp, ep, CAMERA_MASK, 0);
+        // A face index is local to its collision model, never an NPC identity.
+        crate::deck_probe::observe(|p| p.line_face = hit.map(|_| self.nearest.poly));
+        hit
     }
 
     /// The mask is 1 up to Japan's Vol. 3 and 4 after it (`cameraPosCalc`'s
@@ -1053,7 +1056,12 @@ impl crate::camera::CameraHits for Hits {
     fn sphere(&mut self, pos: V4) -> Option<V4> {
         let mut off = [0; 4];
         let mask = if self.volume.later() { 4 } else { 1 };
-        Hits::sphere(self, &mut off, pos, 0x41c8_0000, mask, 0, true).map(|_| off)
+        let hit = Hits::sphere(self, &mut off, pos, 0x41c8_0000, mask, 0, true).map(|_| off);
+        crate::deck_probe::observe(|p| {
+            p.sphere_face = hit.map(|_| self.nearest.poly);
+            p.sphere_offset = glam::Vec3::from_array([off[0], off[1], off[2]].map(f32::from_bits)).length();
+        });
+        hit
     }
 
     /// `ccTransPosW2M` then `ccSetGroundHeight`.

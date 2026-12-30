@@ -2,7 +2,7 @@
 //! palette and the EE's own uploads, kept from frame to frame, and the
 //! frame buffer's copies.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::ops::Range;
 
@@ -58,6 +58,7 @@ struct GpuTex {
     stand: Option<Stand>,
     /// Not the game's: a picture of a mod's model, with all its levels.
     smooth: bool,
+    uses: u8,
 }
 
 impl GpuTex {
@@ -77,6 +78,76 @@ const BIG_UPLOAD: u64 = 256 * 256;
 /// Smaller uploads (lines of text, a cursor's icon) are kept this many
 /// frames after their last use, for when they come back.
 const UPLOAD_KEEP: u64 = 300;
+
+/// One canvas draw. Bytes count RGBA8 texels, not allocator overhead.
+#[derive(Clone, Copy, Default)]
+pub struct UploadStats {
+    pub hits: u32,
+    pub restored: u32,
+    pub restored_bytes: u64,
+    pub created: u32,
+    pub created_bytes: u64,
+    pub files_created: u32,
+    pub file_bytes: u64,
+    pub expired: u32,
+    pub bypassed: u32,
+    pub evicted: u32,
+    pub budget: u64,
+    pub charged: u64,
+    pub payload: u64,
+    pub entries: usize,
+    pub upload_us: u64,
+    pub file_us: u64,
+}
+
+// A second tier only for textures the original policy would release.
+// Keep its index separate: take_uploads mustn't scan this every frame.
+// A minimum charge bounds even tiny textures and their six bind groups.
+const MIN_CHARGE: u64 = 64 * 1024;
+struct Reserve<T> {
+    limit: u64,
+    charged: u64,
+    payload: u64,
+    held: HashMap<u64, (u64, u64, T)>,
+    order: BTreeSet<(u64, u64)>,
+}
+
+impl<T> Reserve<T> {
+    fn new(limit: u64) -> Self {
+        Self { limit, charged: 0, payload: 0, held: HashMap::new(), order: BTreeSet::new() }
+    }
+
+    fn take(&mut self, key: u64) -> Option<T> {
+        let (age, bytes, item) = self.held.remove(&key)?;
+        self.order.remove(&(age, key));
+        self.charged -= bytes.max(MIN_CHARGE);
+        self.payload -= bytes;
+        Some(item)
+    }
+
+    fn park(&mut self, key: u64, last: u64, bytes: u64, item: T, stats: &mut UploadStats) {
+        let charge = bytes.max(MIN_CHARGE);
+        if charge > self.limit {
+            stats.bypassed += 1;
+            return;
+        }
+        self.take(key);
+        self.held.insert(key, (last, bytes, item));
+        self.order.insert((last, key));
+        self.charged += charge;
+        self.payload += bytes;
+        while self.charged > self.limit {
+            let &(_, oldest) = self.order.first().expect("charged entry");
+            self.take(oldest);
+            stats.evicted += 1;
+        }
+    }
+}
+
+fn reusable(texels: u64, uses: u8) -> bool {
+    // Large one-off pictures (notably movies) still expire immediately.
+    texels < BIG_UPLOAD || uses >= 8
+}
 
 /// The texels pictures may hold (1 GB) before those that were in
 /// none of the last [`PICTURE_KEEP`] frames go, to be read again when they
@@ -133,6 +204,9 @@ pub struct Textures {
     /// What makes the pictures, from the first on, and what the letters.
     makers: Option<Makers>,
     writers: Option<Makers>,
+    reserve: Reserve<GpuTex>,
+    stats: UploadStats,
+    tracing: bool,
 }
 
 impl Textures {
@@ -175,6 +249,12 @@ impl Textures {
             previous: None,
             kept: None,
             frame_no: 0,
+            reserve: Reserve::new(
+                std::env::var("PINEY_DECK_CACHE_MIB").ok().and_then(|n| n.parse::<u64>().ok()).unwrap_or(0).min(1024)
+                    << 20,
+            ),
+            stats: UploadStats::default(),
+            tracing: std::env::var_os("PINEY_REDRAW_CSV").is_some(),
             pictures: HashMap::new(),
             own: HashMap::new(),
             lines: HashMap::new(),
@@ -238,6 +318,8 @@ impl Textures {
     /// with. Those it did not upload go: big ones at once, the rest once
     /// unused for [`UPLOAD_KEEP`] frames.
     pub(super) fn take_uploads(&mut self, gpu: &Gpu, assets: &Assets, uploads: &[Upload]) -> HashMap<u32, TexKey> {
+        let start = self.tracing.then(std::time::Instant::now);
+        self.stats = UploadStats::default();
         self.frame_no += 1;
         self.take_pictures(gpu);
         self.take_letters();
@@ -249,26 +331,70 @@ impl Textures {
         for u in uploads {
             let mut hasher = DefaultHasher::new();
             u.hash(&mut hasher);
-            let hash = hasher.finish();
-            self.write(gpu, assets, hash, u);
-            let key = TexKey::Upload(hash);
-            let (layout, samplers) = (&self.layout, &self.samplers);
-            let held = self.held.entry(key.clone()).or_insert_with(|| {
-                let img = crate::assets::upload_image(u);
-                filled(gpu, layout, samplers, &img)
-            });
+            let id = hasher.finish();
+            self.write(gpu, assets, id, u);
+            let stats = &mut self.stats;
+            let key = TexKey::Upload(id);
+            let held = match self.held.entry(key.clone()) {
+                std::collections::hash_map::Entry::Occupied(e) => {
+                    stats.hits += 1;
+                    e.into_mut()
+                }
+                std::collections::hash_map::Entry::Vacant(e) => {
+                    if let Some(t) = self.reserve.take(id) {
+                        stats.restored += 1;
+                        stats.restored_bytes += t.texels() * 4;
+                        e.insert(t)
+                    } else {
+                        let img = crate::assets::upload_image(u);
+                        stats.created += 1;
+                        stats.created_bytes += img.rgba.len() as u64;
+                        e.insert(filled(gpu, &self.layout, &self.samplers, &img))
+                    }
+                }
+            };
+            if held.last_used != now {
+                held.uses = held.uses.saturating_add(1);
+            }
             held.last_used = now;
             named.insert(u.id, key);
         }
-        self.held.retain(|k, t| {
-            let big = t.texels() >= BIG_UPLOAD;
-            !matches!(k, TexKey::Upload(_)) || t.last_used == now || (!big && now - t.last_used < UPLOAD_KEEP)
-        });
         self.lines.retain(|_, l| now - l.texture.last_used < UPLOAD_KEEP);
+        let stats = &mut self.stats;
+        for (key, t) in self.held.extract_if(|k, t| {
+            matches!(k, TexKey::Upload(_))
+                && t.last_used != now
+                && (t.texels() >= BIG_UPLOAD || now - t.last_used >= UPLOAD_KEEP)
+        }) {
+            stats.expired += 1;
+            if let TexKey::Upload(id) = key
+                && reusable(t.texels(), t.uses)
+            {
+                self.reserve.park(id, t.last_used, t.texels() * 4, t, stats);
+            } else {
+                stats.bypassed += 1;
+            }
+        }
+        stats.budget = self.reserve.limit;
+        stats.charged = self.reserve.charged;
+        stats.payload = self.reserve.payload;
+        stats.entries = self.reserve.held.len();
+        if let Some(at) = start {
+            stats.upload_us = at.elapsed().as_micros() as u64;
+        }
         named
     }
 
-    /// The mods' sheets with the letters of `text`, asked for the first time.
+    pub fn upload_stats(&self) -> UploadStats {
+        self.stats
+    }
+
+    /// Active textures and copies plus the reserve. Excludes render targets.
+    pub fn resident_bytes(&self) -> u64 {
+        self.bytes()
+    }
+
+    /// The mods’ sheets with the letters of `text`, asked for the first time.
     /// One that is read has all lines written again, so that a frame that
     /// waits for them asks for all of its own before it writes any.
     fn ask_letters(&mut self, assets: &Assets, text: &Line) {
@@ -350,6 +476,7 @@ impl Textures {
             return self.pictures.get(self.own.get(name)?)?.as_ref().map(GpuTex::size);
         }
         let TexKey::Ccs { file, texture, clut } = key else { return None };
+        let start = self.tracing.then(std::time::Instant::now);
         let Some(img) = assets.image(file, *texture, *clut, self.smooth_far) else {
             tracing::warn!("gs: no texture {texture} / clut {clut} in {file}");
             self.missing.insert(key.clone());
@@ -358,6 +485,11 @@ impl Textures {
         let stand = assets.stand(file, *texture, *clut, &img);
         let smooth = assets.is_own(file, *texture);
         let t = GpuTex { stand: stand.clone(), smooth, ..filled(gpu, &self.layout, &self.samplers, &img) };
+        self.stats.files_created += 1;
+        self.stats.file_bytes += t.texels() * 4;
+        if let Some(at) = start {
+            self.stats.file_us += at.elapsed().as_micros() as u64;
+        }
         let size = t.size();
         self.held.insert(key.clone(), t);
         if let Some(stand) = stand {
@@ -504,13 +636,14 @@ impl Textures {
     /// from here on.
     pub(super) fn forget_files(&mut self) {
         self.held.retain(|k, _| matches!(k, TexKey::Upload(_)));
+        self.reserve = Reserve::new(self.reserve.limit);
         self.missing.clear();
     }
 
     /// How many files' textures are kept, and how many run-time ones.
     pub fn held(&self) -> (usize, usize) {
         let uploads = self.held.keys().filter(|k| matches!(k, TexKey::Upload(_))).count();
-        (self.held.len() - uploads, uploads)
+        (self.held.len() - uploads, uploads + self.reserve.held.len())
     }
 
     /// How many pictures are kept.
@@ -521,15 +654,16 @@ impl Textures {
     /// Everything's bytes, the copies with it.
     pub(super) fn bytes(&self) -> u64 {
         let pictures = self.pictures.values().flatten();
-        4 * self
-            .held
-            .values()
-            .chain(&self.copies)
-            .chain(&self.previous)
-            .chain(pictures)
-            .chain(self.lines.values().map(|l| &l.texture))
-            .map(GpuTex::texels)
-            .sum::<u64>()
+        self.reserve.payload
+            + 4 * self
+                .held
+                .values()
+                .chain(&self.copies)
+                .chain(&self.previous)
+                .chain(pictures)
+                .chain(self.lines.values().map(|l| &l.texture))
+                .map(GpuTex::texels)
+                .sum::<u64>()
     }
 }
 
@@ -632,5 +766,82 @@ fn bound(
             })
         })
         .collect();
-    GpuTex { texture, groups, last_used: 0, stand: None, smooth: false }
+    GpuTex { texture, groups, last_used: 0, stand: None, smooth: false, uses: 0 }
+}
+
+#[cfg(test)]
+mod reserve_tests {
+    use super::*;
+    #[test]
+    #[ignore = "requires a headless adapter"]
+    fn restore_real_upload_after_expiry() {
+        let gpu = Gpu::headless().unwrap();
+        let assets = Assets::new(std::sync::Arc::new(piney_data::archive::Archive::new(Vec::new()).unwrap()));
+        let img = Upload {
+            id: 1,
+            width: 2,
+            height: 2,
+            format: crate::UploadFormat::Psmct32,
+            pixels: vec![77; 16],
+            clut: None,
+            text: Default::default(),
+        };
+        for limit in [0, 1 << 30] {
+            let mut tex = Textures::new(&gpu);
+            tex.reserve = Reserve::new(limit);
+            tex.take_uploads(&gpu, &assets, std::slice::from_ref(&img));
+            assert_eq!(tex.stats.created, 1);
+            for _ in 0..UPLOAD_KEEP {
+                tex.take_uploads(&gpu, &assets, &[]);
+            }
+            assert_eq!(tex.stats.expired, 1);
+            assert_eq!(tex.stats.payload, if limit > 0 { 16 } else { 0 });
+            tex.take_uploads(&gpu, &assets, std::slice::from_ref(&img));
+            assert_eq!(tex.stats.restored, u32::from(limit > 0));
+            assert_eq!(tex.stats.created, u32::from(limit == 0));
+            let mut other = img.clone();
+            other.pixels[0] += 1;
+            tex.take_uploads(&gpu, &assets, &[other]);
+            assert_eq!(tex.stats.created, 1);
+            for _ in 0..UPLOAD_KEEP {
+                tex.take_uploads(&gpu, &assets, &[]);
+            }
+            assert_eq!(tex.reserve.payload, if limit > 0 { 32 } else { 0 });
+            tex.forget_files();
+            assert_eq!(tex.reserve.charged, 0);
+            tex.take_uploads(&gpu, &assets, std::slice::from_ref(&img));
+            assert_eq!(tex.stats.created, 1);
+        }
+    }
+
+    #[test]
+    fn budget_and_promotion() {
+        let mut r = Reserve::new(2 * MIN_CHARGE);
+        let mut s = UploadStats::default();
+        r.park(1, 20, 4, "one", &mut s);
+        r.park(2, 11, 8, "two", &mut s);
+        r.park(3, 12, 32, "three", &mut s);
+        assert_eq!(s.evicted, 1);
+        assert_eq!(r.take(2), None);
+        assert_eq!(r.payload, 36);
+        assert_eq!(r.take(1), Some("one"));
+        assert_eq!(r.charged, MIN_CHARGE);
+        r.park(1, 30, MIN_CHARGE + 1, "new", &mut s);
+        assert_eq!(r.take(3), None);
+        assert_eq!(r.take(1), Some("new"));
+        assert_eq!((r.charged, r.payload, r.order.len()), (0, 0, 0));
+    }
+    #[test]
+    fn zero_oversize_and_movies() {
+        let mut s = UploadStats::default();
+        for n in [0, MIN_CHARGE] {
+            let mut r = Reserve::new(n);
+            r.park(1, 1, n + 1, (), &mut s);
+            assert!(r.held.is_empty());
+        }
+        assert_eq!(s.bypassed, 2);
+        assert!(!reusable(BIG_UPLOAD, 1));
+        assert!(reusable(BIG_UPLOAD - 1, 1));
+        assert!(reusable(BIG_UPLOAD, 8));
+    }
 }

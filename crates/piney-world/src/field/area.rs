@@ -859,6 +859,7 @@ impl FieldArea {
             Some(Heights::Field { laid, .. }) => Some(laid),
             _ => None,
         };
+        crate::deck_probe::observe(|p| p.centre = Some(self.centre_chip()));
         if let Some(model) = self.ground_model {
             for &(x, y) in &window {
                 let i = (x * field::CHIPS as u32 + y) as usize;
@@ -882,6 +883,7 @@ impl FieldArea {
                     morph: Vec::new(),
                     clut_swaps: Vec::new(),
                 };
+                crate::deck_probe::terrain(false, i, dr.alpha);
                 let f = fog_at(world.w_axis.truncate());
                 draw::model(
                     &mut draw::Target { layers, layer: FLOOR_LAYER, to_screen },
@@ -912,6 +914,7 @@ impl FieldArea {
                 morph: Vec::new(),
                 clut_swaps: Vec::new(),
             };
+            crate::deck_probe::terrain(true, i, dr.alpha);
             let f = fog_at(world.w_axis.truncate());
             draw::model(
                 &mut draw::Target { layers, layer: FLOOR_LAYER, to_screen },

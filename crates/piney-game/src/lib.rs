@@ -8,6 +8,7 @@
 //! `dungeon:N`, `story:N`, `test-card[:FILE]`, `loose:PATH`.
 #![forbid(unsafe_code)]
 
+mod deck;
 mod extra;
 mod figures;
 mod host;
@@ -17,6 +18,7 @@ mod render;
 mod session;
 pub mod settings;
 mod sound;
+mod town_bench;
 
 use crate::extra::frame_cap::FrameCap;
 use crate::extra::texts::{Texts, Translated};
@@ -124,6 +126,13 @@ struct App {
     window_size: (u32, u32),
     /// When the next picture may begin, by the cap.
     next_picture: FrameCap,
+    /// When the last picture was shown, for the cap.
+    presented: Instant,
+    deck: deck::Clock,
+    journal: deck::journal::Journal,
+    redraw_trace: Option<town_bench::live::Trace>,
+    // Once the capture fills, defer GPU readback and writing until exit.
+    finished_trace: Option<town_bench::live::Trace>,
     /// Held until the window's device exists.
     assets: Option<Assets>,
     renderer: Option<Box<dyn Renderer>>,
@@ -370,7 +379,7 @@ impl App {
             Key::Fullscreen => self.show_fullscreen(),
             Key::Vsync => {
                 if let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win) {
-                    w.config.present_mode = present_mode(self.screen.vsync);
+                    w.config.present_mode = present_mode(self.screen.vsync, self.deck.fifo);
                     w.surface.configure(&renderer.gpu().device, &w.config);
                 }
             }
@@ -616,6 +625,9 @@ impl App {
         self.archive = booted.archive;
         self.volume = booted.volume;
         self.mode = booted.mode;
+        self.deck.history = Default::default();
+        self.deck.previous_follow = None;
+        self.deck.display_screen = None;
         self.mode.set_hud(self.hud());
         self.apply_rules();
         self.listen();
@@ -638,6 +650,11 @@ impl App {
     /// Without the game's fonts there is no window to ask with, and Escape
     /// quits at once.
     fn toggle_quit(&mut self) {
+        if self.journal.open {
+            self.journal.toggle(self.audio.as_ref());
+            self.keyboard.release_all();
+            return;
+        }
         if self.quit.take().is_some() {
             return;
         }
@@ -756,6 +773,9 @@ impl App {
                             renderer.set_overlay(self.mode.archive());
                             renderer.render(p);
                         }
+                        self.deck.history = Default::default();
+                        self.deck.previous_follow = None;
+                        self.deck.display_screen = None;
                         self.undrawn.replaced(picture);
                         // Another time line: the rewind begins again.
                         self.ring.clear();
@@ -780,11 +800,13 @@ impl App {
     }
 
     /// After a frame of the game: a state kept for the rewind on every
-    /// [`rewind::EVERY`]th, `picture` the frame's.
+    /// [`rewind::EVERY`]th. The quit prompt supplies its own frame.
+    /// In play the latest frame can be borrowed in place.
     fn keep_rewind_state(&mut self, picture: Option<&piney_render::Frame>) {
         if !self.rewind.on || !self.frame_no.is_multiple_of(rewind::EVERY) {
             return;
         }
+        let picture = picture.or_else(|| self.undrawn.latest());
         let mut live = states::Live {
             mode: self.mode.as_mut(),
             pad: &mut self.pad,
@@ -875,6 +897,9 @@ impl App {
                     renderer.set_overlay(self.mode.archive());
                     renderer.render(p);
                 }
+                self.deck.history = Default::default();
+                self.deck.previous_follow = None;
+                self.deck.display_screen = None;
                 self.undrawn.replaced(picture);
                 format!("Rewound to frame {frame}")
             }
@@ -885,18 +910,21 @@ impl App {
     /// Whether fast-forward runs now: not under the console or the quit
     /// prompt, which hold the game's pad and picture.
     fn fast_speed(&self) -> Option<fast::Speed> {
-        self.fast.speed().filter(|_| !self.console.open && self.quit.is_none())
+        self.fast.speed().filter(|_| !self.journal.open && !self.console.open && self.quit.is_none())
     }
 
     /// Run the game frames that are due (more of them while fast-forward
     /// is on), and draw the newest.
-    fn tick(&mut self) {
-        let now = Instant::now();
+    fn tick(&mut self, now: Instant) {
         let elapsed = now - self.last;
         self.last = now;
         let rate = f64::from(self.mode.frame_rate().max(1));
         let speed = self.fast_speed();
+        let measure = !self.deck.wait_for_field && self.redraw_trace.is_some();
         let due = self.pace.due(elapsed, rate, speed, now);
+        let mut reading = self.journal.open;
+        let pending = self.undrawn.pending();
+        let mut submitted = false;
         let mut steps = 0;
         while due.another(steps) {
             steps += 1;
@@ -913,6 +941,21 @@ impl App {
             for n in self.pads.take_notes() {
                 tracing::info!("{n}");
             }
+            if self.journal.enabled {
+                let can_open = !self.console.open
+                    && self.quit.is_none()
+                    && !self.launching
+                    && self.rewinding.is_none()
+                    && self.replay.is_empty()
+                    && self.console.fonts().is_some()
+                    && self.win.as_ref().is_some_and(|w| w.config.width >= 320 && w.config.height >= 180);
+                if self.journal.controls(&mut live.buttons, can_open, self.audio.as_ref()) {
+                    self.keyboard.release_all();
+                    reading = true;
+                    steps -= 1;
+                    break;
+                }
+            }
             self.see_mods();
             for l in logging::take_for_console() {
                 self.console.say(&l);
@@ -924,7 +967,14 @@ impl App {
             // Fast-forward's key and button: the port's, taken out of the
             // game's pad before it or the pad log sees them.
             let key_down = self.fast.config.key.is_some_and(|k| self.keyboard.holds(k));
-            self.fast.see(key_down, &mut live);
+            let pressed = self.fast.see(key_down, &mut live);
+            if pressed
+                && measure
+                && let Some(trace) = &mut self.redraw_trace
+            {
+                trace.stages.ff_presses += 1;
+                trace.stages.ff_toggle = self.fast.config.how == fast::How::Toggle;
+            }
             // The save states' keys and button: the same, and between two
             // frames, so a state is the game as the last frame left it.
             let keys = self.state_controls.config.keys().map(|k| k.is_some_and(|k| self.keyboard.holds(k)));
@@ -998,8 +1048,53 @@ impl App {
                 });
             }
             self.mode.set_hands(&self.hands);
-            let frame = self.mode.step(&self.pad);
+            let begin_step = measure.then(Instant::now);
+            let returning = self.deck.return_mode != deck::Pivot::Off;
+            if returning {
+                // Keep this independent of the logger and its time limit.
+                let scene = if speed.is_none()
+                    && !self.console.open
+                    && self.quit.is_none()
+                    && self.rewinding.is_none()
+                    && steps == 1
+                    && self.deck.missed == 0
+                    && rate == 2.0
+                {
+                    self.mode.motion_scene()
+                } else {
+                    None
+                };
+                piney_world::deck_probe::begin_view(
+                    scene,
+                    self.deck.previous_follow.take(),
+                    self.deck.return_mode == deck::Pivot::Show,
+                );
+                if self.deck.town {
+                    piney_world::deck_probe::enable_town();
+                }
+            } else if self.redraw_trace.is_some() {
+                piney_world::deck_probe::begin();
+            }
+            self.deck.history.3.glow_mode = self.deck.glow_mode;
+            self.deck.history.3.anchor_mode = self.deck.anchor_mode;
+            self.deck.history.3.ripple = self.deck.ripple;
+            self.deck.history.3.prism = self.deck.prism;
+            let mut frame = self.journal.capture(rate as u32, || {
+                self.deck.history.capture(self.deck.snow, self.deck.shadows, || self.mode.step(&self.pad))
+            });
             self.keep_rules();
+            if let (Some(t), Some(trace)) = (begin_step, &mut self.redraw_trace) {
+                trace.stages.step += t.elapsed();
+            }
+            if returning || self.redraw_trace.is_some() {
+                let probe = piney_world::deck_probe::end();
+                self.deck.previous_follow = if probe.shown_radius.is_some() { probe.follow } else { None };
+                self.deck.display_screen = probe.screen;
+                if let Some(trace) = &mut self.redraw_trace {
+                    trace.stages.probe = probe;
+                }
+            }
+            self.deck.detail(&mut frame);
             if let Some(renderer) = &mut self.renderer {
                 renderer.set_looks(self.mode.looks());
             }
@@ -1026,16 +1121,69 @@ impl App {
             // Drawn when presented, or when the next frame samples it (a
             // stream's feedback).
             if let Some(renderer) = &mut self.renderer {
+                submitted = true;
+                let mut feedback = std::time::Duration::ZERO;
                 self.undrawn.stepped(frame, self.mode.archive(), |f, overlay| {
+                    let start = measure.then(Instant::now);
                     renderer.set_overlay(overlay);
                     renderer.render(f);
+                    if let Some(start) = start {
+                        feedback = start.elapsed();
+                    }
                 });
+                if let Some(trace) = &mut self.redraw_trace {
+                    trace.stages.feedback += feedback;
+                }
             }
-            let picture = self.undrawn.latest().cloned();
-            self.keep_rewind_state(picture.as_ref());
+            self.keep_rewind_state(None);
+        }
+        let regular = !reading
+            && speed.is_none()
+            && self.fast_speed().is_none()
+            && !self.console.open
+            && self.quit.is_none()
+            && self.rewinding.is_none()
+            && rate == 2.0;
+        let fast_this_frame = speed.is_some() || self.fast_speed().is_some();
+        if measure && let Some(trace) = &mut self.redraw_trace {
+            trace.stages.speed = match speed {
+                None => "1x",
+                Some(fast::Speed::Times(2)) => "2x",
+                Some(fast::Speed::Times(3)) => "3x",
+                Some(fast::Speed::Times(_)) => "4x",
+                Some(fast::Speed::Max) => "max",
+            };
+            trace.stages.context =
+                if reading { "journal" } else { self.mode.motion_context().err().unwrap_or("field") };
+            if submitted && trace.stages.context == "field" {
+                trace.nearby(self.mode.deck_nearby());
+                trace.movement(self.mode.deck_movement());
+            } else if trace.stages.context != "field" {
+                trace.nearby(None);
+                trace.movement(None);
+            }
+            trace.stages.snow = if self.deck.snow && submitted { self.deck.history.visible_snow() } else { 0 };
+            trace.stages.decision = if reading {
+                "journal"
+            } else if fast_this_frame {
+                "fast"
+            } else if steps == 0 {
+                if self.undrawn.pending() { "exact" } else { "repeat" }
+            } else if !regular {
+                "control_or_rate"
+            } else if pending {
+                "pending"
+            } else if !submitted {
+                "no_draw"
+            } else {
+                "native"
+            };
         }
         self.tell_earned();
-        self.draw();
+        self.draw_window(steps, submitted, regular && !pending);
+        if measure && let (Some(trace), Some(renderer)) = (&mut self.redraw_trace, &self.renderer) {
+            trace.after_draw(renderer.as_ref());
+        }
         // The sound kept in step with the frames run.
         let pace = self.fast.sound(speed, f64::from(steps) * rate, elapsed.as_secs_f64() * fast::VBLANK_HZ);
         if pace != self.sound_pace
@@ -1050,6 +1198,95 @@ impl App {
             // Where the game is: the console's `where`.
             let title = if self.launching { "piney".to_string() } else { format!("piney - {}", self.volume.title()) };
             w.window.set_title(&title);
+        }
+    }
+
+    /// With two slots per field tick, use the first for a midpoint and the
+    /// second for the exact new pose. The pending original stays available
+    /// to feedback effects, state saves, and the next tick. On a late tick
+    /// discard the extra pose, never a simulation step.
+    fn draw_window(&mut self, steps: u32, submitted: bool, regular: bool) {
+        self.deck.output = if self.undrawn.pending() {
+            deck::Output::Original
+        } else if steps > 0 {
+            deck::Output::Other
+        } else {
+            deck::Output::Repeat
+        };
+        if self.deck.rate == Some(deck::Rate::Smooth) && !self.deck.exact && steps > 0 {
+            let scene = if regular && submitted {
+                self.mode.motion_scene().or_else(|| if self.deck.prism.gate { self.mode.gate_scene() } else { None })
+            } else {
+                None
+            };
+            let continuous = steps == 1 && self.deck.missed == 0;
+            let camera = if self.deck.camera && scene.is_some() {
+                self.deck.display_screen.or_else(|| self.mode.motion_camera())
+            } else {
+                None
+            };
+            let begin = self.redraw_trace.as_ref().map(|_| Instant::now());
+            self.deck.history.3.enabled = self.deck.motion;
+            self.deck.history.3.models = self.deck.models;
+            let target = if camera.is_some() && self.deck.pivot != deck::Pivot::Off {
+                self.mode.deck_follow_target()
+            } else {
+                None
+            };
+            self.deck.history.3.stride.mode = self.deck.stride_mode;
+            self.deck.history.3.retry.mode = self.deck.pivot;
+            self.deck.history.3.retry.partial_mode = self.deck.partial_mode;
+            let mut result = self.deck.history.advance(scene, continuous, self.undrawn.pair(), camera, target);
+            if self.deck.shadows
+                && !scene.is_some_and(|s| s[0] < 0)
+                && let Ok((mid, ..)) = &mut result
+                && let Some((old, _)) = self.undrawn.pair()
+            {
+                let started = Instant::now();
+                self.deck.history.3.shadow =
+                    self.deck.history.5.ember(old, mid, self.deck.ripple, self.deck.prism.owners);
+                self.deck.history.3.shadow_us = started.elapsed().as_micros() as u64;
+            }
+            if let (Some(t), Some(trace)) = (begin, &mut self.redraw_trace) {
+                trace.stages.interpolate = t.elapsed();
+                trace.stages.motion = self.deck.history.3;
+                if regular && submitted {
+                    trace.stages.decision = match &result {
+                        Ok(_) => "midpoint",
+                        Err("ineligible") => trace.stages.context,
+                        Err(reason) => reason,
+                    };
+                }
+            }
+            if let Ok((mid, n, rigid, flakes)) = result
+                && let Some(renderer) = &mut self.renderer
+            {
+                if !self.deck.wait_for_field
+                    && let Some(trace) = &mut self.redraw_trace
+                {
+                    trace.mark_draw(renderer.as_mut(), &mid);
+                }
+                let begin = self.redraw_trace.as_ref().map(|_| Instant::now());
+                renderer.set_overlay(None);
+                renderer.render(&mid);
+                if let (Some(t), Some(trace)) = (begin, &mut self.redraw_trace) {
+                    trace.stages.render = t.elapsed();
+                }
+                self.deck.output = deck::Output::Intermediate(n, rigid, flakes);
+                return;
+            }
+        }
+        if self.undrawn.pending()
+            && !self.deck.wait_for_field
+            && let (Some(trace), Some(renderer), Some(frame)) =
+                (&mut self.redraw_trace, &mut self.renderer, self.undrawn.latest())
+        {
+            trace.mark_draw(renderer.as_mut(), frame);
+        }
+        let begin = self.redraw_trace.as_ref().filter(|_| self.undrawn.pending()).map(|_| Instant::now());
+        self.draw();
+        if let (Some(t), Some(trace)) = (begin, &mut self.redraw_trace) {
+            trace.stages.render = t.elapsed();
         }
     }
 
@@ -1069,6 +1306,9 @@ impl App {
         let instance = self.instance.get_or_insert_with(|| {
             wgpu::Instance::new(wgpu::InstanceDescriptor::new_with_display_handle(Box::new(self.display.clone())))
         });
+        self.deck.history = Default::default();
+        self.deck.previous_follow = None;
+        self.deck.display_screen = None;
         let surface = instance.create_surface(window.clone()).map_err(|e| e.to_string())?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -1084,9 +1324,23 @@ impl App {
         );
         tracing::info!("{named}");
         self.adapter = Some(named);
-        let (device, queue) = pollster::block_on(
-            adapter.request_device(&wgpu::DeviceDescriptor { label: Some("piney"), ..Default::default() }),
-        )
+        let timestamps = wgpu::Features::TIMESTAMP_QUERY | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+        let timed = self.redraw_trace.is_some()
+            && self.deck.direct
+            && adapter.features().contains(timestamps)
+            && std::env::var_os("PINEY_NO_TIMESTAMPS").is_none();
+        let request = |required_features| {
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                label: Some("piney"),
+                required_features,
+                ..Default::default()
+            }))
+        };
+        let (device, queue) = if timed {
+            request(timestamps).or_else(|_| request(wgpu::Features::empty()))
+        } else {
+            request(wgpu::Features::empty())
+        }
         .map_err(|e| e.to_string())?;
         let size = window.inner_size();
         let mut config = surface
@@ -1096,7 +1350,13 @@ impl App {
         if let Some(f) = caps.formats.iter().find(|f| f.has_srgb_suffix()) {
             config.format = *f;
         }
-        config.present_mode = present_mode(self.screen.vsync);
+        config.present_mode = present_mode(self.screen.vsync, self.deck.fifo);
+        tracing::info!("Direct scheduling {}, camera matching {}", self.deck.direct, self.deck.camera);
+        tracing::info!(
+            "Window presentation {:?}, original poses only override {}",
+            config.present_mode,
+            self.deck.exact
+        );
         if caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) {
             config.alpha_mode = wgpu::CompositeAlphaMode::Opaque;
         }
@@ -1104,6 +1364,9 @@ impl App {
         let presenter = Presenter::new(&device, config.format);
         let gpu = Gpu::new(device, queue);
         let figures = self.figures();
+        if let Some(trace) = &mut self.redraw_trace {
+            trace.set_device(&gpu);
+        }
         match &mut self.renderer {
             Some(renderer) => renderer.renew(gpu),
             None => {
@@ -1142,12 +1405,45 @@ impl App {
         figures::figures(&self.screen, false, &self.iso, &self.archive, self.volume)
     }
 
+    fn redraw(&mut self, event_loop: &ActiveEventLoop) {
+        let Some(slot) = self.deck.start(Instant::now()) else { return };
+        // Wait out the title and loading screens. Once started, keep the
+        // trace continuous even if we leave the field or open a menu.
+        if let Some(trace) = &mut self.redraw_trace
+            && (!self.deck.wait_for_field || self.mode.motion_scene().is_some())
+        {
+            self.deck.wait_for_field = false;
+            trace.start(self.frame_no, slot);
+        }
+        self.next_picture.begin(self.screen.fps_cap, Instant::now());
+        self.renew_lost_device();
+        self.tick(slot);
+        self.deck.schedule(slot, self.mode.frame_rate(), self.fast_speed().is_some());
+        self.hold_pointer();
+        if !self.deck.wait_for_field
+            && let Some(trace) = &mut self.redraw_trace
+        {
+            trace.ticked();
+        }
+        self.present(slot);
+        self.presented = Instant::now();
+        if !self.deck.wait_for_field
+            && let Some(trace) = &mut self.redraw_trace
+            && trace.end(self.presented, self.frame_no, self.deck.output, self.deck.missed)
+        {
+            self.finished_trace = self.redraw_trace.take();
+        }
+        if self.exit {
+            event_loop.exit();
+        }
+    }
+
     /// The HUD and the picture's margins in the window as it is.
     fn hud(&self) -> mode::Hud {
         self.screen.hud(self.win.as_ref().map_or(self.screen.window, |w| (w.config.width, w.config.height)))
     }
 
-    fn present(&mut self) {
+    fn present(&mut self, slot: Instant) {
         let speed = self.fast_speed();
         let (Some(renderer), Some(w)) = (&self.renderer, &mut self.win) else { return };
         let frame = match w.surface.get_current_texture() {
@@ -1158,6 +1454,11 @@ impl App {
             }
             _ => return,
         };
+        if !self.deck.wait_for_field
+            && let Some(trace) = &mut self.redraw_trace
+        {
+            trace.acquired();
+        }
         let view = frame.texture.create_view(&Default::default());
         let overlay = self.console.overlay(w.config.width, w.config.height);
         // SetDisplayOffset's DX / DY: 5 video clocks a pixel at 512 wide
@@ -1181,10 +1482,29 @@ impl App {
             }
             None => overlay,
         };
-        let commands =
-            w.presenter.present(renderer.as_ref(), &view, w.config.width, w.config.height, crtc, overlay.as_ref());
+        let log = self.console.fonts().and_then(|f| self.journal.overlay(f, w.config.width, w.config.height));
+        let commands = w.presenter.present(
+            renderer.as_ref(),
+            &view,
+            w.config.width,
+            w.config.height,
+            crtc,
+            log.or(overlay.as_ref()),
+        );
         renderer.gpu().queue.submit([commands]);
-        w.window.pre_present_notify();
+        let ready = Instant::now();
+        let delay = self.deck.handoff_delay(slot, ready, self.deck.bypass_wait(speed));
+        if !delay.is_zero() {
+            std::thread::sleep(delay);
+        }
+        if !self.deck.wait_for_field
+            && let Some(trace) = &mut self.redraw_trace
+        {
+            trace.handoff(ready, !delay.is_zero());
+        }
+        if !self.deck.direct {
+            w.window.pre_present_notify();
+        }
         renderer.gpu().queue.present(frame);
     }
 }
@@ -1219,6 +1539,10 @@ impl ApplicationHandler for App {
         }
         self.mode.set_hud(self.hud());
         self.last = Instant::now();
+        self.deck.next = None;
+        self.deck.history = Default::default();
+        self.deck.previous_follow = None;
+        self.deck.display_screen = None;
         window.request_redraw();
     }
 
@@ -1256,6 +1580,28 @@ impl ApplicationHandler for App {
                     if fullscreen::is_switch(code, self.alt) {
                         if pressed && !event.repeat {
                             self.toggle_fullscreen();
+                        }
+                        return;
+                    }
+                    if self.journal.enabled && !self.alt && (self.journal.open || code == KeyCode::F4) {
+                        if pressed && !event.repeat && (code == KeyCode::F4 || code == KeyCode::Escape) {
+                            if self.journal.open
+                                || (!self.console.open
+                                    && self.quit.is_none()
+                                    && !self.launching
+                                    && self.rewinding.is_none()
+                                    && self.replay.is_empty()
+                                    && self.console.fonts().is_some()
+                                    && self
+                                        .win
+                                        .as_ref()
+                                        .is_some_and(|w| w.config.width >= 320 && w.config.height >= 180))
+                            {
+                                self.journal.toggle(self.audio.as_ref());
+                                self.keyboard.release_all();
+                            }
+                        } else if pressed && self.journal.open {
+                            self.journal.key(code);
                         }
                         return;
                     }
@@ -1322,16 +1668,7 @@ impl ApplicationHandler for App {
                 MouseScrollDelta::LineDelta(_, y) => y,
                 MouseScrollDelta::PixelDelta(p) => (p.y / 40.0) as f32,
             }),
-            WindowEvent::RedrawRequested => {
-                self.next_picture.begin(self.screen.fps_cap, Instant::now());
-                self.renew_lost_device();
-                self.tick();
-                self.hold_pointer();
-                self.present();
-                if self.exit {
-                    event_loop.exit();
-                }
-            }
+            WindowEvent::RedrawRequested if !self.deck.direct => self.redraw(event_loop),
             _ => {}
         }
     }
@@ -1348,6 +1685,28 @@ impl ApplicationHandler for App {
 
     /// The next picture: at once, or with `fps_cap` when its time comes.
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        if self.deck.direct && self.win.is_some() {
+            // The deadline itself starts a draw. There is no second wait for
+            // RedrawRequested or a Wayland frame callback. FIFO still limits
+            // the surface queue. The clock never spins ahead of a deadline.
+            self.redraw(event_loop);
+            if let Some(next) = self.deck.next {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+            }
+            return;
+        }
+        if let Some(next) = self.deck.next {
+            let now = Instant::now();
+            if now < next {
+                event_loop.set_control_flow(ControlFlow::WaitUntil(next));
+            } else if let Some(w) = &self.win {
+                // A desktop compositor can coalesce requests. Sleep while
+                // waiting for a callback instead of polling for it.
+                event_loop.set_control_flow(ControlFlow::WaitUntil(now + deck::SLOT));
+                w.window.request_redraw();
+            }
+            return;
+        }
         if let Some(next) = self.next_picture.wait(self.screen.fps_cap, Instant::now()) {
             event_loop.set_control_flow(ControlFlow::WaitUntil(next));
             return;
@@ -1375,10 +1734,16 @@ fn process_memory() -> Option<String> {
     ))
 }
 
-/// The surface's present mode: the display's refresh waited for, or not
-/// (the driver's choice of each).
-fn present_mode(vsync: bool) -> wgpu::PresentMode {
-    if vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync }
+/// Use strict FIFO for the opt-in Deck test, including after a reconfigure.
+/// Otherwise keep the driver's usual choice for the saved setting.
+fn present_mode(vsync: bool, fifo: bool) -> wgpu::PresentMode {
+    if fifo {
+        wgpu::PresentMode::Fifo
+    } else if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::AutoNoVsync
+    }
 }
 
 /// A pad as a pad log line carries it for [`padlog::read`]: `bytes LX LY
@@ -1938,6 +2303,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let mut card_given = false;
     let mut mode_name = String::from("game");
     let mut shot: Option<String> = None;
+    let mut deck = deck::Clock::default();
+    let mut journal = deck::journal::Journal::default();
+    let mut town_bench = None;
     let mut frames = 60u32;
     let mut presses = String::new();
     let mut mail: Vec<usize> = Vec::new();
@@ -1983,6 +2351,59 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
             None => {}
         }
         match a.as_str() {
+            "--deck-rate" => {
+                deck.rate = match args.next().as_deref() {
+                    Some("30") => Some(deck::Rate::Native),
+                    Some("60") => Some(deck::Rate::Smooth),
+                    _ => {
+                        tracing::error!("--deck-rate expects 30 or 60");
+                        return ExitCode::from(2);
+                    }
+                };
+            }
+            "--deck-original-detail" => deck.original_detail = true,
+            "--deck-fifo" => deck.fifo = true,
+            "--deck-direct" => deck.direct = true,
+            "--deck-paced" => deck.paced = true,
+            "--deck-camera" => deck.camera = true,
+            "--deck-snow" => deck.snow = true,
+            "--deck-steady" => deck.steady = true,
+            "--deck-motion" => deck.motion = true,
+            "--deck-shadows" => deck.shadows = true,
+            "--deck-models" => deck.models = true,
+            "--deck-town" => deck.town = true,
+            "--deck-journal" => journal.enabled = true,
+            "--deck-hud" => deck.prism.hud = true,
+            "--deck-gate" => deck.prism.gate = true,
+            "--deck-field-fx" => deck.prism.field = true,
+            "--deck-no-bubbles" => deck.prism.bubbles_off = true,
+            "--deck-owners" => deck.prism.owners = true,
+            "--deck-ember" => deck.prism.ember = true,
+            "--deck-prism" => deck.prism.smooth = true,
+            "--deck-water-time" => deck.prism.reflection = true,
+            "--deck-water-fine" => deck.prism.fine = true,
+            "--deck-ripple" => deck.ripple = true,
+            "--deck-anchor" => deck.anchor_mode = deck::Pivot::Show,
+            "--deck-anchor-observe" => deck.anchor_mode = deck::Pivot::Observe,
+            "--deck-glow" => deck.glow_mode = deck::Pivot::Show,
+            "--deck-glow-observe" => deck.glow_mode = deck::Pivot::Observe,
+            "--deck-return" => deck.return_mode = deck::Pivot::Show,
+            "--deck-return-observe" => deck.return_mode = deck::Pivot::Observe,
+            "--deck-stride" => deck.stride_mode = deck::Pivot::Show,
+            "--deck-stride-observe" => deck.stride_mode = deck::Pivot::Observe,
+            "--deck-pivot" => deck.pivot = deck::Pivot::Show,
+            "--deck-scenery" => deck.partial_mode = deck::Pivot::Show,
+            "--deck-scenery-observe" => deck.partial_mode = deck::Pivot::Observe,
+            "--deck-observe" => deck.pivot = deck::Pivot::Observe,
+            "--deck-exact" => deck.exact = true,
+            "--trace-field" => deck.wait_for_field = true,
+            "--town-bench" | "--probe-check" => {
+                let Some(out) = args.next() else {
+                    tracing::error!("{a} needs a new output directory");
+                    return ExitCode::from(2);
+                };
+                town_bench = Some((PathBuf::from(out), a == "--probe-check"));
+            }
             "--iso" => {
                 iso = args.next().map(PathBuf::from).unwrap_or(iso);
                 iso_given = true;
@@ -2064,6 +2485,33 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 println!(
                     "--pad-log FILE: every frame's pad into FILE, the card as it was into FILE.card; --replay FILE: those pads again from a copy of that card (FILE.card-replay), then the live pad"
                 );
+                println!(
+                    "--game DIR --town-bench NEW_DIR [--render-scale N]: compare the renderers in Infection's Mac Anu without a memory card"
+                );
+                println!("--deck-rate 30|60: pace the window at native or smooth cadence, overriding the FPS cap");
+                println!("--deck-original-detail: let Modern honor the original model choices in play");
+                println!("--deck-paced: align the handoff after GPU submission with --deck-direct --deck-fifo");
+                println!("--deck-direct: use the Deck deadline directly with --deck-rate");
+                println!("--deck-shadows: rebuild matched shadow volumes at each accepted midpoint");
+                println!("--deck-models: recover nearby animated models in world space");
+                println!("--deck-town: extend Return to cleared town contacts");
+                println!(
+                    "--deck-anchor / --deck-anchor-observe  Sample paw dust, status sprites and the primary cursor\n--deck-journal  History with Start + Select, L3 + Up or F4\n--deck-hud  Smooth actor-linked targeting and combat marks\n--deck-gate  Sample the Chaos Gate on stable gate pages\n--deck-field-fx  Smooth field fades and lens flares\n--deck-no-bubbles  Keep original NPC speech motion\n--deck-ember  Interpolate smoke, clouds and drifting masks\n--deck-owners  Require matching shadow owners\n--deck-prism  Smooth bubble groups and pickup particles\n--deck-water-time  Half-step canal coordinates\n--deck-water-fine  Sample the canal image at 512x512\n--deck-ripple  Add water, magic circle sparks and chest shadow pairing to Anchor"
+                );
+                println!("--deck-glow / --deck-glow-observe: smooth or measure dungeon glow sprites");
+                println!("--deck-return / --deck-return-observe: ease or observe large follow camera releases");
+                println!("--deck-stride / --deck-stride-observe: move a held pose or just log the possible recovery");
+                println!("--deck-scenery / --deck-scenery-observe: show or only measure partial scenery recovery");
+                println!("--deck-pivot: retry low-match follow-camera moves with a stable target");
+                println!("--deck-observe: measure the same retry but retain the original decision");
+                println!("--deck-motion: sample short field camera turns on their arc for matched scenery");
+                println!("--deck-steady: keep fixed-speed fast-forward and recovery on paced deadlines");
+                println!("--deck-snow: render supported field flakes between eligible game poses");
+                println!("--deck-camera: match rigid scenery in world space at 60");
+                println!("--deck-fifo: request strict FIFO presentation for this session");
+                println!("--deck-exact: keep the presentation cadence but skip intermediate poses");
+                println!("--trace-field: wait until the first playable area to start PINEY_REDRAW_CSV");
+                println!("--probe-check NEW_DIR: check the timers with a synthetic frame, no disc needed");
                 println!("--every N: with --shot, a picture every N frames too (OUT-FRAME.png)");
                 println!(
                     "--states DIR: with --replay, the pad log's state_save and state_load lines keep the slots as files in DIR (as the window keeps them in the home's states folder); without it, for the run"
@@ -2138,6 +2586,22 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
                 ExitCode::FAILURE
             }
         };
+    }
+
+    if let Some((out, check)) = &town_bench {
+        let scale = over.display().render_scale;
+        if *check {
+            return town_bench::check(out, scale);
+        }
+        if game.is_none() || import_card.is_some() || replay.is_some() || iso_given {
+            tracing::error!("--town-bench needs --game DIR and runs without imports, ISO or replay");
+            return ExitCode::from(2);
+        }
+        card = None;
+        card_given = true;
+        scripts = false;
+        mode_name = "world:0".into();
+        volume_arg = Some(piney_data::volume::Volume::Inf);
     }
     // A build of the discs (piney-build): which disc, or the launcher.
     let mut launch: Option<(PathBuf, launcher::Discs)> = None;
@@ -2238,7 +2702,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     }
     // A window keeps the settings across the parts; a headless run leaves
     // the file alone and takes the defaults, under the flags.
-    let windowed = !(shot.is_some() || shot_bare || webp_out.is_some() || staged);
+    let windowed = !(town_bench.is_some() || shot.is_some() || shot_bare || webp_out.is_some() || staged);
     let settings_path = windowed.then(settings::path).flatten();
     let file = settings_path.as_deref().and_then(settings::Settings::load);
     let run = file.unwrap_or_default().with(&over);
@@ -2395,6 +2859,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         }
     };
 
+    if let Some((out, _)) = town_bench {
+        return town_bench::measure(&out, mode.as_mut(), &archive, display.render_scale, false);
+    }
     // A shot named `.webp` is the recording; `--webp` or a bare `--shot`
     // alone still runs headless, with no PNG.
     if shot.as_deref().is_some_and(|s| s.to_ascii_lowercase().ends_with(".webp")) {
@@ -2728,7 +3195,44 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
     let (tuning, mouse_camera) = (settings::tuning::tuning(&run), settings::tuning::mouse(&run));
     let fast = fast::FastForward::new(fast::Config::of(&run));
     let state_controls = states::Controls::new(states::Config::of(&run));
+    if (deck.town || deck.glow_mode != deck::Pivot::Off) && deck.return_mode != deck::Pivot::Show {
+        tracing::error!("Orbit requires --deck-return");
+        return ExitCode::from(2);
+    }
+    if deck.return_mode != deck::Pivot::Off && (deck.pivot != deck::Pivot::Show || deck.exact) {
+        tracing::error!("Return requires --deck-pivot and smooth presentation");
+        return ExitCode::from(2);
+    }
+    if deck.stride_mode != deck::Pivot::Off && (!deck.models || deck.partial_mode != deck::Pivot::Off) {
+        tracing::error!("Stride requires --deck-models and runs separately from Scenery");
+        return ExitCode::from(2);
+    }
+    if deck.partial_mode != deck::Pivot::Off && deck.pivot != deck::Pivot::Show {
+        tracing::error!("Scenery comparison requires --deck-pivot");
+        return ExitCode::from(2);
+    }
+    if (deck.shadows || deck.models) && deck.pivot != deck::Pivot::Show {
+        tracing::error!("--deck-shadows and --deck-models require --deck-pivot");
+        return ExitCode::from(2);
+    }
+    if deck.pivot != deck::Pivot::Off && !(deck.motion && deck.camera && deck.rate == Some(deck::Rate::Smooth)) {
+        tracing::error!("the camera trial requires --deck-camera --deck-motion --deck-rate 60");
+        return ExitCode::from(2);
+    }
+    if deck.steady && !deck.paced {
+        tracing::error!("--deck-steady requires --deck-paced");
+        return ExitCode::from(2);
+    }
+    if deck.paced && !(deck.direct && deck.fifo && deck.rate == Some(deck::Rate::Smooth)) {
+        tracing::error!("--deck-paced requires --deck-direct --deck-fifo --deck-rate 60");
+        return ExitCode::from(2);
+    }
+    if deck.direct && deck.rate.is_none() {
+        tracing::error!("--deck-direct requires --deck-rate");
+        return ExitCode::from(2);
+    }
     let mut app = App {
+        journal,
         mode,
         display_offset: (0, 0),
         run,
@@ -2738,6 +3242,10 @@ pub fn run(args: impl IntoIterator<Item = String>) -> ExitCode {
         settings_path,
         window_size: display.window,
         next_picture: FrameCap::new(Instant::now()),
+        presented: Instant::now(),
+        deck,
+        redraw_trace: town_bench::live::Trace::requested(),
+        finished_trace: None,
         assets: Some(assets),
         renderer: None,
         adapter: None,

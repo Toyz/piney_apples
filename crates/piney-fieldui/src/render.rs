@@ -264,6 +264,12 @@ pub fn draw(
                 for p in packets {
                     packet(&mut s, p, &view, hud);
                 }
+                if first.obj == Obj::ChatWindow {
+                    crate::bubble_sample::windows(packets.len(), s.queued_packets());
+                }
+                if matches!(first.obj, Obj::TargetCursol | Obj::EneLife | Obj::MenuProtect) {
+                    crate::cursor_sample::packets(first.obj, packets.len(), s.queued_packets());
+                }
                 s.send(&mut ctx.layers);
             }
             Draw::Hack(h) => {
@@ -296,13 +302,19 @@ pub fn draw(
                     (*tcnt).max(0) as u32,
                 );
             }
-            Draw::Text { text, dx, dy, rgba, count, kt, .. } => {
+            Draw::Text { obj, text, dx, dy, rgba, count, kt, .. } => {
+                let first_upload = ctx.uploads.len();
                 let mut k = Kanji::init(3, 24);
                 k.kt = *kt;
                 k.colour = *rgba;
                 k.dx = *dx;
                 k.dy = *dy;
                 ctx.disp_count(fonts, &mut k, MENU_LAYER, &view, TextRun { s: text, names, count: *count });
+                if let Obj::ChatKanji(slot) = obj
+                    && ctx.uploads.len() == first_upload + 1
+                {
+                    crate::bubble_sample::label(*slot, first_upload as u32);
+                }
             }
             Draw::Kanji { text, packets, kt, .. } => {
                 if packets.is_empty() {

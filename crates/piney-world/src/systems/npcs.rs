@@ -504,6 +504,8 @@ impl Npcs {
     /// Each one's draw in list order, as its `main` left it.
     pub fn draw(&self, layers: &mut Layers, to_screen: glam::Mat4, lights: &TownLights) {
         for n in &self.list {
+            use piney_desktop::draw::shadow::sample::{Owner, scope};
+            let _owner = scope(Some(Owner::Npc(n.id())));
             n.draw(layers, to_screen, lights);
         }
     }

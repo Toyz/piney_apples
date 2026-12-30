@@ -270,6 +270,10 @@ impl Sprite {
     }
 
     /// Packets queued and not yet sent.
+    pub fn queued_packets(&self) -> &[piney_render::Prim] {
+        &self.queued
+    }
+
     pub fn queued_len(&self) -> usize {
         self.queued.len()
     }

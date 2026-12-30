@@ -1,0 +1,215 @@
+import os,shutil,subprocess,tempfile,sys,json
+from pathlib import Path
+kit=Path(sys.argv[1]).resolve()
+with tempfile.TemporaryDirectory(prefix="clock test ") as temp:
+ t=Path(temp)
+ d=t/'PineyDeckOrbit'
+ shutil.copytree(kit,d,ignore=shutil.ignore_patterns('piney-game','piney-build'))
+ source=t/'piney-apples-data/game'; source.mkdir(parents=True)
+ def make_game(v):
+  (source/'infection.disc').write_text('old data')
+  (source/'chunks.pak').write_text('original contents')
+  (source/'stamp.txt').write_text('data = %s\npack = 2\n'%v)
+ make_game(36)
+ data=t/'fake user'
+ preview=data/'piney-deck-preview'
+ src=preview/'memcard/slot1'; src.mkdir(parents=True)
+ (src/'save').write_text('test')
+ (preview/'settings.toml').write_text('custom')
+ store=data/'piney-deck-clock'
+ dst=store/'orbit-profile/memcard/slot1'
+ game=d/'lib/piney-game'
+ build=d/'lib/piney-build'
+ build.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import os,sys
+assert sys.argv[1]=='--out'
+out=Path(sys.argv[2]); src=Path(sys.argv[3])
+assert out!=src.parent and src.read_text()=='old data'
+(out/'infection.disc').write_text('upgraded')
+if os.getenv('TEST_FAIL'):sys.exit(1)
+(out/'chunks.pak').write_text('copied')
+(out/'stamp.txt').write_text('data = 37\\npack = 2\\n')
+""")
+ game.write_text("""#!/usr/bin/env python3
+from pathlib import Path
+import os,sys,json
+def value(flag):return sys.argv[sys.argv.index(flag)+1]
+assert 'data = 37' in (Path(value('--game'))/'stamp.txt').read_text()
+assert '--deck-snow' in sys.argv and '--deck-paced' in sys.argv and '--deck-camera' in sys.argv
+assert os.environ['PINEY_DECK_CACHE_MIB']=='1024'
+if os.getenv('CHECK_NOLOG'):
+ assert all(k not in os.environ for k in ('PINEY_REDRAW_CSV','PINEY_LOAD_CSV','PINEY_ORBIT_TRACE'))
+ assert '--trace-field' not in sys.argv and value('--picture-shape')==os.getenv('SHAPE','4:3')
+ assert ('--deck-town' in sys.argv)==(os.getenv('CHECK_NOLOG')=='PlayOrbit')
+ sys.exit(0)
+assert os.environ['PINEY_ORBIT_TRACE']=='1'
+method=Path(os.environ['PINEY_REDRAW_CSV']).parent.name.split('-')[3]
+assert '--deck-pivot' in sys.argv and '--deck-observe' not in sys.argv
+assert '--deck-shadows' in sys.argv and '--deck-models' in sys.argv
+assert '--deck-stride' in sys.argv and '--deck-stride-observe' not in sys.argv
+assert '--deck-return' in sys.argv
+assert ('--deck-town' in sys.argv)==(method=='orbit')
+assert ('--deck-glow' in sys.argv)==(method=='orbit')
+assert ('--deck-glow-observe' in sys.argv)==(method=='base')
+status='shown'
+assert value("--volume")=="1" and value("--renderer")=="modern"
+assert value('--deck-rate')=='60'
+if '--no-card' not in sys.argv:
+ assert Path(value('--card'))==Path(os.environ['PINEY_HOME'])/'memcard/slot1'
+ assert '--trace-field' in sys.argv
+ assert (Path(os.environ['PINEY_HOME'])/'settings.toml').read_text()=='custom'
+else:
+ assert '--card' not in sys.argv
+assert (Path(os.environ['PINEY_REDRAW_CSV']).parent.parent).name=='results'
+Path('args.json').write_text(json.dumps(sys.argv))
+r=Path(os.environ['PINEY_REDRAW_CSV'])
+with r.open('w') as f:
+ print('start_us,interval_us,outside_redraw_us,game_steps,tick_draw_us,acquire_us,present_us,total_us,pose,models_interpolated,missed_slots,rigid_matches,handoff_wait_us,ready_us,finish_interval_us,canvas_gpu_us,model_draws,draws_with_nodes,snow_interpolated,speed,context,decision,step_us,interpolate_us,render_us,feedback_us,tick_cpu_us,slot_late_us,snow_visible,models_matched,arc_models,camera_turn_mdeg,camera_travel,npc_count,nearest_npc_xy,player_travel,no_partner,nonmutual,invalid_matrix,node_candidates,node_matched,shadow_passes,shadow_tris,shadow_width,shadow_height,shadow_changed,upload_hits,reserve_hits,reserve_saved_bytes,upload_new,upload_bytes,file_new,file_bytes,upload_expired,bypassed,evicted,budget_bytes,reserve_charged,reserve_payload,reserve_entries,upload_us,file_us,texture_bytes,ccs_bytes,pipelines,vertices,follow_target_step,retry_status,strict_matched,retry_matched,retry_static,retry_us,ff_presses,ff_mode,skin_recovered,skin_no_partner,skin_nonmutual,skin_invalid,shadow_casts,shadow_rebuilt,shadow_static,shadow_missing_or_duplicate,shadow_rejected,shadow_changed_passes,shadow_unpaired,shadow_us,partial_retry,camera_calls,line_hit,sphere_push,correction_units,final_radius,room_lights,light_draw_calls,light_again_calls,first_pattern,first_alpha4096,root_rejected,joint_rejected_draws,first_joint_model,first_joint_index,first_joint_reason,stride_eligible,stride_applied,player_dust_requests,player_dust_spawned,other_dust_spawned,area_kind,chip_x,chip_y,ground_tiles,covers,fading,terrain_ids,terrain_opacity,radius_delta,display_radius,return_candidate,return_applied,desired_distance,cleared_contact,target_travel,view_dot,line_poly,sphere_poly,sphere_offset,smoke_requests,npc_slots_moved,npc_max_step,chat_live,chat_slots_moved,chat_max_shift,glows_visible,glows_matched,glows_alpha,glows_motion,glows_applied',file=f)
+ for i in range(240):
+  p='intermediate' if i%2 else 'original'
+  mark=int(i in (100,115,200))
+  which='toggle' if i==200 else 'hold' if mark else ''
+  print(f'{16684*i},16684,1000,{i%2},6000,80,500,15000,{p},30,0,17,5000,10000,{45000 if i==162 else 16684},8000,206,18,{90 if i%2 else 0},1x,field,midpoint,4000,1000,500,0,4800,9,98,190,160,2400,85,7,820,45,4,2,0,18,13,1,50,128,64,{i%2},9,1,1024,2,1200,1,1000,5,0,0,1073741824,65536,1024,1,5,3,2000000,500000,5,10000,6,{status},12,47,30,110,{mark},{which},2,3,1,1,7,5,1,0,1,1,0,452,1,1,1,0,21,800,4,1,0,12,1638,0,1,5,7,midpoint,1,0,1,1,0,1,17,16,113,6,2,s{i//8},a{i//4},800,800,580,{int(method=="orbit")},1950,1,2.3,0.99,90,91,8,2,5,6,1,1,2,4,3,2,1,{int(method=="orbit")}',file=f)
+""")
+ import hashlib
+ cache_name="stride-v37-"+hashlib.sha256(build.read_bytes()).hexdigest()
+ for x in (game,build):x.chmod(0o644)
+ env=dict(os.environ,HOME=str(t),XDG_DATA_HOME=str(data),PINEY_NO_DIALOG='1')
+ env.pop('PINEY_GAME_DIR',None)
+ def run(name='PlayControl',args=(),ok=True,**extra):
+  p=subprocess.run(['bash',str(d/(name+'.sh')),*args],cwd=t,env={**env,**extra},capture_output=True,text=True)
+  assert (p.returncode==0)==ok,(p.stdout[-350:],p.stderr)
+  if not ok:return p.stderr
+  assert '120 snow midpoints' not in p.stdout
+  assert '9600 model draws in 60 poses' in p.stdout and '1 gaps above 33 ms' in p.stdout and '60 snow midpoints' in p.stdout
+  assert '240 restores' in p.stdout and '60 changes' in p.stdout,p.stdout[-1200:]
+  timeline=max((d/'results').glob('*/timeline.csv'),key=lambda f:f.stat().st_mtime_ns)
+  import csv
+  rows=list(csv.DictReader(timeline.open()))
+  assert len(rows)==4 and sum(int(r['redraws']) for r in rows)==240
+  assert sum(int(r['reserve_hits']) for r in rows)==240 and max(float(r['max_gap_ms']) for r in rows)==45
+  assert sum(int(r['shadow_changes']) for r in rows)==120 and all(r['nearest_npc_xy']=='820' for r in rows)
+  for fname,field,value in [('stride.csv','node_index','7'),('lights.csv','first_alpha4096','1638'),('turns.csv','correction_units','21')]:
+   vals=list(csv.DictReader((timeline.parent/fname).open()))
+   assert len(vals)==120 and vals[-1][field]==value
+  terrain=list(csv.DictReader((timeline.parent/'terrain.csv').open()))
+  assert len(terrain)==120 and terrain[-1]['applied']==str(int(name=='PlayOrbit'))
+  assert sum(int(r['set_changed'] or 0) for r in terrain)==29,terrain[:2]
+  movements=list(csv.DictReader((timeline.parent/'movement.csv').open()))
+  assert len(movements)>100 and movements[0]['line_poly']=='90' and movements[0]['glows_applied']==str(int(name=='PlayOrbit'))
+  assert '120 steps with moving NPC slots, 120 steps with active chat slots, 120 chat shifts, 240 smoke requests.' in p.stdout,p.stdout[-450:]
+  camera=timeline.parent/'camera.csv'
+  retry=list(csv.DictReader(camera.open()))
+  assert len(retry)==240 and retry[-1]['status']==('would_show' if 'Strict' in name else 'shown')
+  assert retry[-1]['retry_matches']=='47' and retry[-1]['retry_us']=='110'
+  taps=list(csv.DictReader((timeline.parent/'markers.csv').open()))
+  assert [t['kind'] for t in taps]==['double','single'],taps
+  assert taps[0]['mode']=='hold' and taps[1]['mode']=='toggle'
+  rows=list(csv.DictReader((timeline.parent/'before-taps.csv').open()))
+  assert len(rows)==300 and all(float(r['relative_ms'])<0 for r in rows)
+  assert sum(int(r['marker']== '1') for r in rows)==100
+  assert 'Double-tap' in p.stdout+p.stderr or name.startswith('Try')
+  return json.loads((d/'args.json').read_text())
+ assert 'Could not prepare' in run(ok=False,TEST_FAIL='1')
+ assert not dst.exists() and not (store/cache_name).exists() and not list(store.glob('.stage-*'))
+ clock=store/'profile/memcard/slot1'
+ clock.mkdir(parents=True)
+ (clock/'save').write_text('newer')
+ (store/'profile/settings.toml').write_text('custom')
+ cache=store/'cache-profile/memcard/slot1'
+ cache.mkdir(parents=True)
+ (cache/'save').write_text('newest')
+ (store/'cache-profile/settings.toml').write_text('custom')
+ pivot=store/'pivot-profile/memcard/slot1'
+ pivot.mkdir(parents=True)
+ (pivot/'save').write_text('pivot copy')
+ (store/'pivot-profile/settings.toml').write_text('custom')
+ shadow=store/'shadow-profile/memcard/slot1'
+ shadow.mkdir(parents=True)
+ (shadow/'save').write_text('shadow copy')
+ (store/'shadow-profile/settings.toml').write_text('custom')
+ scenery=store/'scenery-profile/memcard/slot1'
+ scenery.mkdir(parents=True)
+ (scenery/'save').write_text('scenery copy')
+ (store/'scenery-profile/settings.toml').write_text('custom')
+ stride=store/'stride-profile/memcard/slot1'
+ stride.mkdir(parents=True)
+ (stride/'save').write_text('stride copy')
+ (store/'stride-profile/settings.toml').write_text('custom')
+ prior=store/'return-profile/memcard/slot1';prior.mkdir(parents=True)
+ (prior/'save').write_text('return copy')
+ (store/'return-profile/settings.toml').write_text('custom')
+ a=run()
+ assert dst.joinpath('save').read_text()=='return copy'
+ assert a[a.index('--render-scale')+1]=='3'
+ start=set((d/'results').iterdir())
+ for cmd in ['PlayOrbit','PlayControl']:
+  for shape in ('4:3','wide'):
+   arg=['Wide','NoLog'] if shape=='wide' else ['NoLog']
+   subprocess.run(['bash',str(d/(cmd+'.sh')),*arg],cwd=t,env={**env,'PINEY_REDRAW_CSV':'SHOULD_NOT_EXIST','PINEY_LOAD_CSV':'IGNORE','CHECK_NOLOG':cmd,'SHAPE':shape},check=True,capture_output=True)
+ assert start==set((d/'results').iterdir())
+ assert (prior/'save').read_text()=='return copy'
+ shutil.rmtree(store/'return-profile')
+ shutil.rmtree(store/'orbit-profile')
+ a=run()
+ assert dst.joinpath('save').read_text()=='stride copy'
+ shutil.rmtree(store/'orbit-profile')
+ shutil.rmtree(store/'stride-profile')
+ a=run()
+ assert '--deck-steady'  in a and '--deck-motion' in a and dst.joinpath('save').read_text()=='scenery copy' and (store/cache_name/'infection.disc').read_text()=='upgraded'
+ assert (source/'infection.disc').read_text()=='old data' and (source/'chunks.pak').read_text()=='original contents'
+ dst.joinpath('save').write_text('progress')
+ a=run('PlayOrbit',TEST_FAIL='1')
+ assert '--deck-steady' in a and '--deck-motion' in a and clock.joinpath('save').read_text()=='newer' and cache.joinpath('save').read_text()=='newest' and (dst/'save').read_text()=='progress' and (src/'save').read_text()=='test'
+ a=run('PlayOrbit',('2',))
+ assert '--card' in a and a[a.index('--render-scale')+1]=='2'
+ print('Version 36 to 37 staging, simulated failure, profile copy and resume, wide, NoLog, motion data, summary and both flags passed.')
+ run('PlayControl')
+ run('PlayOrbit')
+ assert (pivot/'save').read_text()=='pivot copy'
+ shutil.rmtree(store/'orbit-profile')
+ assert scenery.joinpath('save').read_text()=='scenery copy'
+ shutil.rmtree(store/'scenery-profile')
+ run()
+ assert dst.joinpath('save').read_text()=='shadow copy'
+ shutil.rmtree(store/'orbit-profile')
+ assert shadow.joinpath('save').read_text()=='shadow copy'
+ shutil.rmtree(store/'shadow-profile')
+ run()
+ assert dst.joinpath('save').read_text()=='pivot copy'
+ shutil.rmtree(store/'orbit-profile')
+ shutil.rmtree(store/'pivot-profile')
+ run()
+ assert dst.joinpath('save').read_text()=='newest'
+ shutil.rmtree(store/'orbit-profile')
+ shutil.rmtree(store/'cache-profile')
+ run()
+ assert dst.joinpath('save').read_text()=='newer'
+ shutil.rmtree(store/'orbit-profile')
+ shutil.rmtree(store/'profile')
+ run()
+ assert dst.joinpath('save').read_text()=='test'
+ shutil.rmtree(store)
+ make_game(37)
+ a=run('PlayOrbit')
+ assert (store/cache_name/'infection.disc').read_text()=='upgraded'
+ assert Path(a[a.index('--game')+1]).resolve()==store/cache_name
+ assert dst.exists()
+ shutil.rmtree(store)
+ legacy=store/'game-v37'
+ shutil.copytree(source, legacy)
+ shutil.rmtree(source)
+ assert "Could not prepare" in run('PlayOrbit',ok=False,TEST_FAIL='1')
+ assert not (store/cache_name).exists() and not list(store.glob('.stage-*'))
+ a=run('PlayOrbit')
+ assert Path(a[a.index('--game')+1]).resolve()==store/cache_name
+ assert (legacy/'infection.disc').read_text()=='old data'
+ assert (legacy/'chunks.pak').read_text()=='original contents'
+ a=run('PlayOrbit',TEST_FAIL='1')
+ build.write_text(build.read_text()+'\n# new generator\n')
+ b=run('PlayOrbit')
+ assert Path(a[a.index('--game')+1])!=Path(b[b.index('--game')+1])
+ assert (store/cache_name/'infection.disc').read_text()=='upgraded'
+ assert (legacy/'infection.disc').read_text()=='old data'
+ print("PASS v37 source rebuild, cache-only start, rollback, cache reuse and builder change.")

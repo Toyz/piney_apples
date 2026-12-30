@@ -551,7 +551,10 @@ impl Camera {
         if area == 1 {
             p = avoid_obstacle(volume, target, p, c, hits);
         }
-        if let Some((cp, d)) = hits.line(target, p) {
+        let before_hit = p;
+        let contact = hits.line(target, p);
+        let mut pushed = false;
+        if let Some((cp, d)) = contact {
             let a = ee::normalize(vsub(cp, target));
             let mut s = sub(d, k(10.0));
             if !first && lt(s, 0x3dcc_cccd) {
@@ -563,9 +566,21 @@ impl Camera {
             && !first
             && let Some(off) = hits.sphere(p)
         {
+            pushed = true;
             p = vadd(p, off);
             p[3] = ONE;
         }
+        // Measure the actual correction, leaving the original placement untouched.
+        crate::deck_probe::observe(|s| {
+            let distance = |a: V4, b: V4| {
+                (0..3).map(|i| (f32::from_bits(a[i]) - f32::from_bits(b[i])).powi(2)).sum::<f32>().sqrt()
+            };
+            s.camera += 1;
+            s.line = contact.is_some();
+            s.sphere = pushed;
+            s.offset = distance(p, before_hit);
+            s.radius = distance(p, target);
+        });
         c.pos = p;
         c.view = target;
     }

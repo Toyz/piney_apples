@@ -1,0 +1,43 @@
+Piney Deck • Orbit 1 • US Infection • Linux x86-64
+December 25, 2026 | Toyz 72ece41 | 60 Hz display | 3× render scale
+
+Extract PineyDeckOrbit beside PineyDeckReturn. Keep the earlier folders.
+Open PineyDeckOrbit in Dolphin, right-click a blank spot, then choose
+Open Terminal Here. Run ONE command. No chmod needed with bash.
+
+  bash PlayOrbit.sh             Town camera and dungeon glow test
+  bash PlayOrbit.sh NoLog       Same game without performance recording
+  bash PlayControl.sh           Return behavior with the same new engine
+  bash PlayControl.sh NoLog     Control without performance recording
+  bash PlayOrbit.sh Wide        Optional native widescreen, including 16:10
+  bash PlayOrbit.sh Wide NoLog  Wide without performance recording
+
+The default is 3×, 4:3. A single 1, 2 or 3 argument changes the scale for
+that launch. NoLog is case-insensitive. Use the same shape for both tests.
+
+This kit uses a new builder. The first launch may need several minutes and
+space for one more copy of Infection. It can regenerate the tables from
+an earlier packed installation. Keep the previous data and memory cards.
+The two modes share one isolated Orbit profile. On first play only, Orbit
+copies slot 1 and settings from Return, then falls back to Stride or an
+earlier Deck kit if necessary. Later runs reuse Orbit's own save.
+
+ONE SHORT TEST
+
+1. Load a save in Mac Anu. Near the trio, zoom out and release zoom.
+   Rotate while standing still. Walk by a wall, then clear the corner.
+   Watch for snapping back, getting stuck close, or clipping.
+2. Run straight for ten seconds past an NPC and a speech bubble. Watch
+   feet, dust and shadows. Repeat in an open space if convenient.
+3. In a dungeon near a flickering light, stand still for five seconds.
+   Turn slowly both ways. Compare the glow to the wall behind it.
+4. Double-tap fast-forward just AFTER a hitch. Release between presses,
+   finish the pair within one second and give it five normal seconds.
+5. Quit normally. Allow time for the summary. Zip only results/ and note
+   which events you marked. Never include private/, game files or saves.
+
+Orbit alone is useful. If something looks odd, repeat that part in Control.
+Tracing lasts up to 15 minutes from first entering play, including menus.
+You can stop sooner. After the limit, play continues until you quit.
+NoLog skips performance tracing, fast-forward markers and result reports.
+Normal startup and builder diagnostics are separate.

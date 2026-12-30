@@ -121,6 +121,14 @@ impl MapSystem for RoomLights {
             Hook::Again => false,
             _ => return,
         };
+        crate::deck_probe::observe(|s| {
+            s.lights = self.lights.len().min(ROOM_LIGHTS);
+            if step {
+                s.draws += 1;
+            } else {
+                s.holds += 1;
+            }
+        });
         let pats = |o: Option<ObjId>| o.and_then(|o| self.rooms.eff_pats.get(&o.index()));
         for (k, rl) in self.lights.iter_mut().take(ROOM_LIGHTS).enumerate() {
             cx.put(Kind::RoomLights, Piece::Item(2 * k));
@@ -143,6 +151,12 @@ impl MapSystem for RoomLights {
             let tr = ee::mul(ONE, ee::div(ee::from_int(i32::from(t)), K4096));
             if let Some(l) = cx.core.lights.lights.get_mut(rl.light) {
                 l.intensity = tr;
+                if k == 0 {
+                    crate::deck_probe::observe(|s| {
+                        s.pattern = Some(rl.shown.0);
+                        s.alpha = Some(i32::from(t));
+                    });
+                }
             }
             rl.pat += 1;
             if usize::from(rl.pat) >= p.map_or(0, Vec::len) {

@@ -302,6 +302,38 @@ pub trait Mode {
         Vec::new()
     }
 
+    /// The exact field projection, when available to the optional Deck renderer.
+    fn motion_camera(&self) -> Option<glam::Mat4> {
+        None
+    }
+
+    /// Present only for the ordinary field follow camera. No input is sampled.
+    fn deck_follow_target(&self) -> Option<glam::Vec3> {
+        None
+    }
+
+    /// Optional telemetry: player position for displacement only, number of
+    /// display-enabled NPCs, nearest horizontal distance in world units.
+    fn deck_nearby(&self) -> Option<([f32; 2], usize, Option<u32>)> {
+        None
+    }
+
+    fn deck_movement(&self) -> Option<crate::town_bench::live::Movement> {
+        None
+    }
+
+    /// An uninterrupted field scene eligible for render-only extra poses.
+    fn gate_scene(&self) -> Option<crate::deck::Scene> {
+        None
+    }
+    fn motion_scene(&self) -> Option<crate::deck::Scene> {
+        self.motion_context().ok()
+    }
+
+    fn motion_context(&self) -> Result<crate::deck::Scene, &'static str> {
+        Err("outside_area")
+    }
+
     /// Vertical blanks per game frame (`ccSystem::frameRate`): 1 on the
     /// desktop, 2 in the field.
     fn frame_rate(&self) -> u32 {

@@ -42,6 +42,16 @@ impl CatchUp {
         }
     }
 
+    /// Both references are exact game frames. The intermediate picture is
+    /// temporary and can never replace the state saved by latest().
+    pub fn pair(&self) -> Option<(&Frame, &Frame)> {
+        Some((self.drawn.as_ref()?, &self.held.as_ref()?.0))
+    }
+
+    pub fn pending(&self) -> bool {
+        self.held.is_some()
+    }
+
     /// The newest frame stepped, drawn or not.
     pub fn latest(&self) -> Option<&Frame> {
         self.held.as_ref().map(|(f, _)| f).or(self.drawn.as_ref())

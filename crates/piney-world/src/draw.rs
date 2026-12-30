@@ -152,6 +152,7 @@ pub fn model(t: &mut Target, d: &Draw, o: &ModelOpts) {
             alpha: t,
             alpha_ref: (f32::from(mm.aref) * t) as u8,
             wrap: if mm.tex_flag & TEX_FLAG_CLAMP != 0 { Wrap::Clamp } else { Wrap::Repeat },
+            uv_half: [false; 2],
             uv_row: mm.material.and_then(|m| d.rows.get(&m).copied()).unwrap_or([0, 0]),
         };
         if translucent { sorted.push(draw) } else { opaque.push(draw) }
@@ -226,7 +227,7 @@ pub fn alone(t: &mut Target, name: &str, world: Mat4, look: &BodyLook) {
     };
     // Every mesh of the figure is drawn at the first of the game's model.
     let alpha = if translucent { look.alpha } else { 1.0 };
-    let all = MmatDraw { index: 0, alpha, alpha_ref: 0, wrap: Wrap::Repeat, uv_row: [0, 0] };
+    let all = MmatDraw { index: 0, alpha, alpha_ref: 0, wrap: Wrap::Repeat, uv_row: [0, 0], uv_half: [false; 2] };
     // Light has a direction, and what it falls on no size.
     let turned = Mat4::from_quat(world.to_scale_rotation_translation().1);
     let cmd = Cmd::Model(Box::new(ModelDraw {

@@ -11,8 +11,10 @@
 #![forbid(unsafe_code)]
 
 pub mod book;
+pub mod bubble_sample;
 pub mod chat_msg;
 pub mod ctrl;
+pub mod cursor_sample;
 pub mod desk;
 pub mod dfcomp;
 pub mod disp;

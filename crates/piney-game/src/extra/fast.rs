@@ -102,7 +102,7 @@ impl FastForward {
     /// A frame's controls: whether the key is held, and the pad as read,
     /// whose fast-forward button is taken out before the game (and the
     /// pad log) sees it.
-    pub fn see(&mut self, key_down: bool, raw: &mut Raw) {
+    pub fn see(&mut self, key_down: bool, raw: &mut Raw) -> bool {
         let button = PadButton::mask(self.config.button);
         let down = key_down || raw.buttons.intersects(button);
         raw.buttons = raw.buttons & !button;
@@ -111,7 +111,9 @@ impl FastForward {
             How::Toggle if down && !self.was_down => self.on = !self.on,
             How::Toggle => {}
         }
+        let pressed = down && !self.was_down;
         self.was_down = down;
+        pressed
     }
 
     /// The speed while on.

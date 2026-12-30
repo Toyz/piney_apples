@@ -53,6 +53,8 @@ pub(crate) fn read(bytes: &[u8]) -> String {
 pub fn told(state: &mut SaveState, volume: Volume, said: &Said, How { voiced, balloon }: How) -> [u32; 2] {
     let text = read(&said.text);
     let speaker = said.name.as_deref().map(read);
+    // Independently of mod subscriptions, observe the same resolved text.
+    crate::deck::journal::said(speaker.as_deref(), &text, balloon);
     let row = said.row.as_deref().map_or_else(|| text.clone(), read);
     let (own, name) = (on_the_disc(volume, row), speaker.clone().map(|s| on_the_disc(volume, s)));
     let sums = [line_sum(name.as_deref(), &own), line_sum(None, &own)];

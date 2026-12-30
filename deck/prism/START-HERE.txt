@@ -1,0 +1,37 @@
+Piney Deck • Prism 1 • US Infection • Linux x86-64
+December 29, 2026
+
+If you have PineyDeck-Prism60-Linux.tar.gz, extract it.
+If you downloaded the prism-1-linux branch as a ZIP, extract that ZIP
+and run "bash Unpack-Prism.sh" in the repository folder first.
+
+Open PineyDeckPrism in Dolphin. Right-click inside, open a terminal and run
+
+    bash PlayPrism.sh Wide
+
+Keep your previous data in place. First launch prepares a separate data
+cache if needed and copies your latest available Deck test card once,
+preferring Journal. Both shortcuts share the new Prism copy. Your original
+card stays where it was. The kit contains no game data.
+
+Hold Start and Select together to open history, then release both.
+If Steam Input maps that pair to Escape, use L3 + D-pad Up or F4.
+B closes. Up/down scroll. Left/right filter. LB/RB flip pages.
+
+Try the Mac Anu bridge and NPC trio. Rotate slowly, then quickly. Stop
+long enough for the speaker to change. Walk along a canal wall, then
+collect a Grunty food if you can. Double-tap fast-forward AFTER a hitch.
+Exit normally. Share the completed ZIP that appears beside PlayPrism.sh.
+If the ZIP tools aren't installed, zip the latest folder inside results.
+Keep private logs, settings, game files and saves local.
+
+Optional commands
+
+    bash PlayControl.sh Wide           Journal visuals on the same base
+    bash PlayPrism.sh Wide NoLog       Journal works, no performance trace
+    bash PlayPrism.sh Wide FineOnly    Only change canal sample resolution*
+    bash PlayPrism.sh Wide TimeOnly    Only change canal sample timing*
+    bash PlayPrism.sh Wide StockWater  Journal canal settings*
+
+* Bubble and pickup smoothing stay on with all three water options.
+Omit Wide for 4:3. See README.md for test details and limitations.

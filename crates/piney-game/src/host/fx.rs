@@ -270,7 +270,7 @@ impl FxTasks for AreaFx {
     fn particle(&mut self, w: &mut FxWorld) {
         self.start(w);
         let mut host = BattleHost::of(w);
-        self.fx.step_particles(&mut host);
+        crate::deck::anchor::step(&mut self.fx, &mut host, self.conditions.iter().map(|(&who, ep)| (cref(who), ep)));
         self.events.extend(self.fx.take_events());
     }
 
@@ -297,6 +297,7 @@ impl FxTasks for AreaFx {
             });
         }
         let ran = self.fx.spell_system(&mut host, run.key);
+        crate::deck::anchor::spell(ran);
         let mut out = SpellOut { ran, ..SpellOut::default() };
         for e in self.fx.take_events() {
             match e {
@@ -534,7 +535,7 @@ impl FieldFx for AreaFx {
         let camera = FxCamera::from_field(view.camera).fogged(self.fog);
         self.fx.draw(&mut ctx.layers, &camera);
         if let Some((mc, spark)) = &self.circle {
-            let frame = circle_frame(view, mc, spark);
+            let frame = circle_frame(view, mc, spark, &self.fx.assets, &camera);
             mc.render(&frame, &self.fx.assets, &mut ctx.layers, &camera);
         }
         let host = ViewHost { view, camera };
@@ -554,7 +555,7 @@ impl FieldFx for AreaFx {
 
     fn draw_particles(&mut self, view: &FxView, ctx: &mut Ctx) {
         let camera = FxCamera::from_field(view.camera).fogged(self.fog);
-        self.fx.draw_particles(&mut ctx.layers, &camera);
+        crate::deck::anchor::draw(&self.fx, &mut ctx.layers, &camera);
     }
 
     fn smoke(&mut self, smoke: &[piney_world::systems::MapEvent]) {
@@ -565,7 +566,13 @@ impl FieldFx for AreaFx {
 /// What the portals drew this frame, as `ccMagicCircle::main` sent it
 /// (piney-battle's `CircleDraw` and `PartDraw`): the circle's animation at
 /// `SetMatrix_PosRotZYX(pos, dirc)`, then each live spark.
-fn circle_frame(view: &FxView, mc: &MagicCircle, spark: &Eff) -> CircleFrame {
+fn circle_frame(
+    view: &FxView,
+    mc: &MagicCircle,
+    spark: &Eff,
+    assets: &piney_effect::files::Assets,
+    camera: &FxCamera,
+) -> CircleFrame {
     let mut frame = CircleFrame::default();
     for who in view.ctrl.list(entry::Kind::Circle) {
         let Some(a) = view.cast.get(who).filter(|a| a.drawn && a.look == Look::Circle) else { continue };
@@ -582,7 +589,8 @@ fn circle_frame(view: &FxView, mc: &MagicCircle, spark: &Eff) -> CircleFrame {
             // ccMagicCircle's constructor: SetFogSw(0) on its clump.
             fog: false,
         });
-        for p in c.parts.iter().filter(|p| p.status != 0) {
+        crate::deck::anchor::circle();
+        for (slot, p) in c.parts.iter().enumerate().filter(|(_, p)| p.status != 0) {
             let mut e = spark.clone();
             e.pos = p.eff.pos;
             e.scale_x = p.eff.scale_x;
@@ -595,6 +603,7 @@ fn circle_frame(view: &FxView, mc: &MagicCircle, spark: &Eff) -> CircleFrame {
                 pat: p.eff_anm_pat,
                 layer: piney_effect::effect::EFFECT_LAYER,
             });
+            crate::deck::anchor::spark(who, pos, slot, p, frame.draws.last().unwrap(), assets, camera);
         }
     }
     frame
@@ -663,7 +672,8 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
             if let Some(a) = h.w.cast.get(*k)
                 && let Some(feet) = a.ch.feet()
             {
-                fx.paw_smoke(h, feet, a.ch.dirc[2], *speed);
+                let made = fx.paw_smoke(h, feet, a.ch.dirc[2], *speed);
+                piney_world::deck_probe::dust(matches!(s, Show::Kite(..)), made);
             }
         }
         Show::Member(m, fellow::Out::Rule(e)) => event(fx, h, Some(*m), e),
@@ -671,15 +681,18 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         // the caster), ccPlayer::AnimCtrl's, ccFellow::Action's and an
         // enemy's startSkill.
         Show::SkillStart { who, sid, a, b } => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*who), *sid, *a, *b);
         }
         Show::ShockWave { pos, attr } => {
             fx.shock_wave(h, *pos, *attr);
         }
         Show::Kite(k, kite::Out::SkillStart { sid, item }) => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*k), *sid, *item, 0);
         }
         Show::Member(m, fellow::Out::SkillStart { sid, flag }) => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*m), i32::from(*sid), *flag, 0);
         }
         // ccSpcChar::StartArmsEffect's particles along the weapon.
@@ -690,6 +703,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
             let foe = h.w.foes.get(*e).and_then(Option::as_ref);
             if let Some(p) = foe.and_then(|foe| r.get(h.w.t, foe)) {
                 let normal = matches!(r, enemy::ai::SkillRef::Table(1));
+                crate::deck::anchor::start();
                 fx.skill_start_param(h, cref(*e), p.ty, normal, 0, 0);
             }
         }
@@ -821,6 +835,7 @@ fn start(fx: &mut Effects, h: &mut BattleHost, members: &[(i32, usize)], s: &Sho
         Show::Boss(_, piney_battle::boss::Out::Noise(bs)) => fx.noise(h, *bs),
         // effSkillStart(who, sid, 0, 0): Fidchell's skill, a gomora's.
         Show::Boss(_, piney_battle::boss::Out::SkillStart { who, sid }) => {
+            crate::deck::anchor::start();
             fx.skill_start(h, cref(*who), *sid, 0, 0);
         }
         Show::Cast(o) => cast_start(fx, h, o),
@@ -886,7 +901,8 @@ fn cast_start(fx: &mut Effects, h: &mut BattleHost, o: &piney_world::world::cast
                     fx.remove_trap(h, pos, 103, 121);
                 }
                 NpcEvent::Pc(PcEvent::Step { feet: Some(feet), dirc_z, speed, .. }) => {
-                    fx.paw_smoke(h, feet, dirc_z, speed);
+                    let made = fx.paw_smoke(h, feet, dirc_z, speed);
+                    piney_world::deck_probe::dust(false, made);
                 }
                 _ => {}
             }

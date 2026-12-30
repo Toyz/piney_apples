@@ -834,6 +834,106 @@ impl Mode for Session {
         out
     }
 
+    fn motion_camera(&self) -> Option<glam::Mat4> {
+        let Stage::Area(a) = &self.stage else { return None };
+        Some(piney_world::draw::screen(&a.world().camera().world_screen))
+    }
+
+    fn deck_follow_target(&self) -> Option<glam::Vec3> {
+        use piney_world::camera::{CamId, kind};
+        let Stage::Area(a) = &self.stage else { return None };
+        let camera = a.world().camera();
+        let active = camera.list.active();
+        if camera.list.id() != CamId::Field || active.kind != kind::FOLLOW || camera.puppet_show {
+            return None;
+        }
+        let [x, y, z, _] = active.view.map(f32::from_bits);
+        let target = glam::Vec3::new(x, y, z);
+        target.is_finite().then_some(target)
+    }
+
+    fn deck_movement(&self) -> Option<crate::town_bench::live::Movement> {
+        let Stage::Area(a) = &self.stage else { return None };
+        let mut m = crate::town_bench::live::Movement::default();
+        if let Some(npcs) = a.world().cast().npcs() {
+            for (i, n) in npcs.iter().take(m.npcs.len()).enumerate() {
+                if n.core().entry.disp_sw {
+                    let [x, y, _, _] = n.core().ch.pos.map(f32::from_bits);
+                    m.npcs[i] = Some([x, y]);
+                }
+            }
+        }
+        for (i, b) in a.ui().ctrl.chat.slots.iter().enumerate() {
+            if b.cf > 0 {
+                m.chat[i] = Some((b.who, b.scope[0], b.scope[1]));
+            }
+        }
+        Some(m)
+    }
+    fn deck_nearby(&self) -> Option<([f32; 2], usize, Option<u32>)> {
+        let Stage::Area(a) = &self.stage else { return None };
+        let w = a.world();
+        // The world is Z-up. Ground distance uses X and Y.
+        let [x, y, _, _] = w.kite().pos().map(f32::from_bits);
+        let mut count = 0;
+        let mut closest = f32::INFINITY;
+        if let Some(npcs) = w.cast().npcs() {
+            for n in npcs.iter().filter(|n| n.core().entry.disp_sw) {
+                let [nx, ny, _, _] = n.core().ch.pos.map(f32::from_bits);
+                count += 1;
+                closest = closest.min((nx - x).powi(2) + (ny - y).powi(2));
+            }
+        }
+        Some(([x, y], count, closest.is_finite().then(|| closest.sqrt().round() as u32)))
+    }
+
+    // Gate pages animate the world while ordinary field interpolation is
+    // suspended. Use a distinct scene key per page, including on return.
+    fn gate_scene(&self) -> Option<crate::deck::Scene> {
+        let Stage::Area(a) = &self.stage else { return None };
+        if self.motion_context() != Err("menu") || a.scene_change().is_some() || self.archive().is_some() {
+            return None;
+        }
+        let menu = a.ui().menu_type();
+        if !matches!(menu, 28 | 57..=61) {
+            return None;
+        }
+        let s = a.world().scene();
+        if s.area != 0 {
+            return None;
+        }
+        Some([-menu, s.server, s.town, s.field, s.dungeon, s.floor])
+    }
+    fn motion_context(&self) -> Result<crate::deck::Scene, &'static str> {
+        if self.loading.is_some() {
+            return Err("loading");
+        }
+        if self.leaving.is_some() {
+            return Err("leaving");
+        }
+        let Stage::Area(a) = &self.stage else { return Err("outside_area") };
+        if !self.stage_playing() {
+            return Err("setup");
+        }
+        if self.pause.is_some() {
+            return Err("pause");
+        }
+        if self.frame_rate() != 2 {
+            return Err("native_rate");
+        }
+        if a.ui().menu_type() != -1 {
+            return Err("menu");
+        }
+        if a.scene_change().is_some() {
+            return Err("transition");
+        }
+        if self.archive().is_some() {
+            return Err("stream");
+        }
+        let s = a.world().scene();
+        Ok([s.area, s.server, s.town, s.field, s.dungeon, s.floor])
+    }
+
     fn frame_rate(&self) -> u32 {
         match &self.stage {
             Stage::Title(t) => t.demo.frame_rate(),

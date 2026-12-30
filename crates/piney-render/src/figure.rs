@@ -454,7 +454,7 @@ impl Figure {
         let mmat = |mesh: &Mesh| {
             let alpha = alpha * mesh.transparency;
             let alpha_ref = (f32::from(mesh.alpha_ref) * alpha) as u8;
-            MmatDraw { index: mesh.index, alpha, alpha_ref, wrap: mesh.wrap, uv_row: [0, 0] }
+            MmatDraw { index: mesh.index, alpha, alpha_ref, wrap: mesh.wrap, uv_row: [0, 0], uv_half: [false; 2] }
         };
         let piece = |p: &Piece| {
             let to_screen = p.on.map_or(screen, |i| bones[i]);

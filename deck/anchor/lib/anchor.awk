@@ -1,0 +1,32 @@
+# Only single steps, excluding fast-forward, stale zero-step draws and menus.
+BEGIN{FS=OFS=","}
+NR==1 {
+ for(i=1;i<=NF;i++) c[$i]=i
+ fields="area_kind player_travel camera_turn_mdeg camera_travel line_hit sphere_push final_radius display_radius return_applied player_dust_spawned paw_seen paw_paired paw_changed status_seen status_paired status_changed cursor_seen cursor_paired cursor_changed other_sprites spell_runs skill_starts anchor_ambiguous anchor_us mac_anu_object_mask skill_updates effect_draws"
+ size=split(fields,k," ")
+ for(i=1;i<=size;i++) if(!(k[i] in c)){bad=1;exit 2}
+ gsub(/ /,",",fields)
+ print "time_s,decision," fields ",contact_drop,gpu_ms,finish_ms,missed" >data
+ next
+}
+$20!="1x" || $21!="field" || $22=="fast" || $4>1 {valid=0;next}
+$4==1 && $108!="" {
+ drop=""
+ if(valid && area==$108 && $1-last<=50000 && $22=="midpoint" && ($89||$90) && $92>0 && radius>$92){
+  drop=radius-$92
+  if(drop>=350){jumps++;if(drop>biggest)biggest=drop}
+ }
+ valid=1;area=$108;radius=$92;last=$1
+ row=sprintf("%.6f",$1/1e6) OFS $22
+ for(i=1;i<=size;i++)row=row OFS $(c[k[i]])
+ print row,drop,($16==""?"":$16/1000),($15==""?"":$15/1000),$11 >data
+ for(i=138;i<=151;i++)sum[i]+=$i
+ updates+=$153
+ if($152!=""){town++;if(prior!="" && prior!=$152)changed++;prior=$152}else prior=""
+}
+END{
+ if(bad)exit 2
+ printf "Foot dust seen %d, paired %d, changed %d. Condition sprites seen %d, paired %d, changed %d.\n",sum[138],sum[139],sum[140],sum[141],sum[142],sum[143]
+ printf "Overhead groups seen %d, paired %d, changed %d. Skill starts %d, updates %d, attack systems run %d.\n",sum[144],sum[145],sum[146],sum[149],updates,sum[148]
+ printf "Camera contact drops of 350 units or more %d, largest %.1f. Mac Anu object selections sampled %d, changed %d. See effects.csv.\n",jumps,biggest,town,changed
+}
