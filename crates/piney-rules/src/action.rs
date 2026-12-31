@@ -84,8 +84,9 @@ pub enum Action {
     /// [`crate::hook::ItemNamed`]: the name, its icon and its count drawn in
     /// this colour (r, g, b, 128 full as on the PS2), as dark as the grey it
     /// takes the place of where the page greys the item. At
-    /// [`crate::hook::AreaNamed`]: the area's words. Of two rules' the later
-    /// rule's holds.
+    /// [`crate::hook::AreaNamed`]: the area's words. At
+    /// [`crate::hook::ReplyNamed`]: the reply. Of two rules' the later rule's
+    /// holds.
     Colour([u8; 3]),
     /// [`crate::hook::ItemNamed`]: this picture beside the name, as dark as
     /// the name where the page greys it. A page that has none beside its

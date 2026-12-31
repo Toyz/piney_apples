@@ -1174,6 +1174,42 @@ fn the_first_folder_has_an_id() {
     assert_eq!(piney_rules::find("shared").unwrap().manifest().hooks, [HookKind::RoomLeft, HookKind::MapDrawn]);
 }
 
+/// A mail's two replies, coloured by what comes of them.
+#[test]
+fn a_mod_colours_a_reply() {
+    use piney_rules::hook::{Answer, ReplyNamed};
+    let f = Folder::new();
+    f.rule(
+        "own_lua",
+        "lua",
+        "function reply_named(e)
+            local this = e.answers[e.answer + 1]
+            if this.mails[1] == 87 and not this.ends then colour({ 0, 128, this.friendship }) end
+        end",
+    );
+    f.rule(
+        "own_rhai",
+        "rhai",
+        "fn reply_named(e) {
+            let this_one = e.answers[e.answer];
+            if this_one.mails.len > 0 && this_one.mails[0] == 87 && !this_one.ends {
+                colour([0, 128, this_one.friendship]);
+            }
+        }",
+    );
+    f.sound();
+    let ends = Answer { ends: true, ..Answer::default() };
+    let answers = [ends, Answer { mails: vec![87], friendship: 10, ends: false }];
+    for id in ["own_lua", "own_rhai"] {
+        let (mut b, mut save) = (book(id, &[]), SaveData::new());
+        let said = [0, 1].map(|answer| {
+            let named = ReplyNamed { mail: 86, port: None, answer, answers: answers.clone() };
+            b.hook(Volume::Inf, &Hook::ReplyNamed(named), &mut save)
+        });
+        assert_eq!(said, [vec![], vec![Action::Colour([0, 128, 10])]], "{id}");
+    }
+}
+
 /// What a script costs at the hooks told every frame, for docs/port/mods.md:
 /// a name of a list with a full bag, and a map with 60 marks. Run by hand
 /// (`--release -- --ignored --nocapture`).

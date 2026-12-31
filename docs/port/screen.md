@@ -3,7 +3,7 @@ title: A mod's own display
 status: solid
 volumes: all
 covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen, Protect, Page, Row), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, Session::rules_screen, piney_fieldui::menus::under, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/appraiser, mods/foe-health, mods/desk-card
-worklog: 808, 846, 850, 866
+worklog: 808, 846, 850, 866, 889
 ---
 
 # A mod's own display

@@ -574,6 +574,15 @@ impl Desktop {
         &self.menu
     }
 
+    pub fn volume(&self) -> piney_data::volume::Volume {
+        self.assets.volume
+    }
+
+    /// Not the game's: [`Mailer::set_answers`].
+    pub fn set_answers(&mut self, answers: std::sync::Arc<piney_rules::hook::Answers>) {
+        self.mailer.set_answers(answers);
+    }
+
     /// Not the game's: the menu task and the save, for the rules' menus that the
     /// runtime runs beside it.
     pub fn rules_menus(&mut self) -> (&mut DtMenu, &mut SaveState) {

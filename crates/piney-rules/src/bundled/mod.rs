@@ -19,6 +19,7 @@ pub mod portals_shown;
 pub mod protect_gauge;
 pub mod quick_slots;
 pub mod quiet_finds;
+pub mod reply_hints;
 pub mod take_the_lead;
 pub mod through_walls;
 pub mod unlisted_areas;
@@ -27,7 +28,7 @@ pub mod upgrade_hints;
 use crate::Rule;
 
 /// The bundled rules, in the order hooks reach them.
-pub static ALL: [&dyn Rule; 22] = [
+pub static ALL: [&dyn Rule; 23] = [
     &dungeons_remember::DungeonsRemember,
     &old_worlds::OldWorlds,
     &fortune_wire::FortuneWire,
@@ -50,4 +51,5 @@ pub static ALL: [&dyn Rule; 22] = [
     &buy_back::BuyBack,
     &take_the_lead::TakeTheLead,
     &protect_gauge::ProtectGauge,
+    &reply_hints::ReplyHints,
 ];

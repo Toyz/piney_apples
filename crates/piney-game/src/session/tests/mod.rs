@@ -6475,6 +6475,9 @@ mod ending_save;
 /// Issue #55: CONVERT, the previous part's clear data into the next.
 mod convert;
 
+/// A mail's two replies: what the story does for each, and the rule on them.
+mod reply_hints;
+
 /// The riding Grunty: the flute, the ride, the dismount.
 mod ride;
 

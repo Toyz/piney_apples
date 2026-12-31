@@ -5,6 +5,8 @@
 //! Rust. New hooks are added as new variants; a rule names the ones it
 //! listens to in its manifest.
 
+use std::collections::BTreeMap;
+
 use piney_data::area::plan::Plan;
 pub use piney_events::Source;
 use serde::de::{self, Deserializer, Visitor, value};
@@ -134,6 +136,7 @@ hooks! {
     StoryEnded,
     FieldLeft,
     AreaNamed,
+    ReplyNamed,
     SkillsListed,
     FluteBlown,
     SaddleButton,
@@ -632,6 +635,35 @@ pub struct AreaNamed {
     pub menu: i32,
     pub area: AreaKey,
 }
+
+/// The mailer asks for a reply and is about to write one of the two it has,
+/// as it does every frame. Action: [`crate::Action::Colour`]; with none, the
+/// game's white.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReplyNamed {
+    /// The mail to reply to; `port` names a rule's.
+    pub mail: u16,
+    pub port: Option<MailId>,
+    /// This reply: the upper one (0) or the lower (1).
+    pub answer: u8,
+    /// What the story does for each of the two; nothing for a rule's mail.
+    pub answers: [Answer; 2],
+}
+
+/// What the story's scripts do for a reply.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Answer {
+    /// The mails that come of it, some once the character likes Kite enough.
+    pub mails: Vec<u16>,
+    /// How much more the character likes Kite.
+    pub friendship: i32,
+    /// This character's mails are over with it, or with the one it brings.
+    pub ends: bool,
+}
+
+/// Each mail's two replies ([`ReplyNamed`]), those of which the scripts ask
+/// which it was.
+pub type Answers = BTreeMap<u16, [Answer; 2]>;
 
 /// Somewhere in The World with a map of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

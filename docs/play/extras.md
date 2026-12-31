@@ -103,6 +103,10 @@ Each has a switch on the launcher's **Mods** page, and options where it says so.
   see how close it is to a Protect Break. Once it is broken the bar is gold and runs down until the
   Protect is back: the time you have for a Data Drain. Its options show it
   on the target alone, and with numbers.
+- **Reply hints**. Many mails ask for one of two
+  replies, and often only one of them brings that character's next mail. That one
+  is blue, or the colour you choose. Where both go on, or neither, it is the one
+  they like Kite more for, by its option.
 - **Kite's outfit**. Kite wears the green he
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay

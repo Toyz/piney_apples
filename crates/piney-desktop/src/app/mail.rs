@@ -8,6 +8,8 @@
 
 mod first;
 
+use std::sync::Arc;
+
 use crate::app::{bar_extent, blink_cursor, cell, cursor_alpha, scroll_bar};
 use crate::keys::Keys;
 use piney_data::keyed::Keyed;
@@ -21,6 +23,8 @@ use piney_data::volume::{Region, Revision, Volume};
 use piney_data::vu0;
 use piney_input::{Buttons, Pad};
 use piney_render::TexRef;
+use piney_rules::Action;
+use piney_rules::hook::{Answers, Hook, HookKind, ReplyNamed};
 
 use crate::assets::{Assets, SceneFile};
 use crate::content::{self, Mail, ReMail, Rows};
@@ -222,6 +226,9 @@ pub struct Mailer {
     now_phot: Option<(usize, Vec3)>,
     /// Not the game's: a mod's picture in its place.
     own_phot: Option<String>,
+    /// Not the game's: [`Mailer::set_answers`], told again each frame.
+    #[serde(skip)]
+    answers: Arc<Answers>,
     /// `Mailview`: its own ANM_xddphot0.
     mailview: Anm,
     /// The desktop's `mask` (kanji layer) and the mailer's `resmask`.
@@ -283,6 +290,7 @@ impl Mailer {
             info_alpha: 128,
             now_phot: None,
             own_phot: None,
+            answers: Arc::default(),
             mailview: Anm::new(),
             mask: Sprite::mask(KANJI_LAYER, curs.0.clone(), curs.1, 64),
             resmask: Sprite::mask(RES_LAYER, curs.0, curs.1, 300),
@@ -307,6 +315,31 @@ impl Mailer {
             }
             self.port.insert(m, row);
         }
+    }
+
+    /// Not the game's: what the story does for a reply, by mail, for the
+    /// rules (the hook `ReplyNamed`).
+    pub fn set_answers(&mut self, answers: Arc<Answers>) {
+        self.answers = answers;
+    }
+
+    /// The colour a rule gives mail `m`'s reply `answer`, None for the game's.
+    fn reply_colour(&self, x: &mut MailCtx, m: usize, answer: u8) -> Option<[u8; 3]> {
+        if !x.save.rules.listening(HookKind::ReplyNamed) {
+            return None;
+        }
+        let mail = m as u16;
+        let port = x.save.rules.mail(mail).map(|(id, _)| id);
+        let answers = self.answers.get(&mail).filter(|_| port.is_none()).cloned().unwrap_or_default();
+        let named = Hook::ReplyNamed(ReplyNamed { mail, port, answer, answers });
+        let mut colour = None;
+        for a in x.save.rules.hook(self.volume, &named, &mut x.save.save) {
+            match a {
+                Action::Colour(rgb) => colour = Some(rgb),
+                a => tracing::warn!("{a:?} is not taken at ReplyNamed"),
+            }
+        }
+        colour
     }
 
     /// Not the game's: a hook of the mailer's ([`piney_rules::Book::tell`]).
@@ -1141,8 +1174,13 @@ impl Mailer {
         let mail = row(&self.table, &self.port, m);
         let one = mail.one_res.as_ref().map(|r| r.title.clone()).unwrap_or_default();
         let two = mail.two_res.as_ref().map(|r| r.title.clone()).unwrap_or_default();
-        x.text_a(RESK_LAYER, &view, 24.0, 22.0, &one, first);
-        x.text_a(RESK_LAYER, &view, 24.0, 40.0, &two, a);
+        let [r, g, b, _] = kanji::shared().sprite_color_table[7];
+        let mut title = |answer, y, s: &[u8], a| {
+            let [r, g, b] = self.reply_colour(x, m, answer).unwrap_or([r, g, b]);
+            x.text_in(RESK_LAYER, &view, [24.0, y], s, [r, g, b, a]);
+        };
+        title(0, 22.0, &one, first);
+        title(1, 40.0, &two, a);
         x.text_a(RESK_LAYER, &view, 24.0, 58.0, &self.strings.nores.clone(), a);
         x.text_a(RESK_LAYER, &view, 10.0, 5.0, &self.strings.sel_remail.clone(), a);
         self.time_alpha_cur_draw(x, 8, 26 + ROW_H * self.res_no, true, true);
@@ -1391,11 +1429,14 @@ impl MailCtx<'_> {
     }
 
     fn text_a(&mut self, layer: i16, view: &LayerView, dx: f32, dy: f32, s: &[u8], a: u8) {
+        let [r, g, b, _] = kanji::shared().sprite_color_table[7];
+        self.text_in(layer, view, [dx, dy], s, [r, g, b, a]);
+    }
+
+    fn text_in(&mut self, layer: i16, view: &LayerView, at: [f32; 2], s: &[u8], colour: [u8; 4]) {
         let mut k = Kanji::init(3, 16);
-        k.colour = kanji::shared().sprite_color_table[7];
-        k.colour[3] = a;
-        k.dx = dx;
-        k.dy = dy;
+        k.colour = colour;
+        [k.dx, k.dy] = at;
         self.ctx.disp(self.fonts, &mut k, layer, view, s, &self.names);
     }
 

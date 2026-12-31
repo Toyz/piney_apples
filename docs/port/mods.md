@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880, 890
 ---
 
 # Mods
@@ -315,6 +315,7 @@ remembers it for another hook. [rules.md](rules.md) says of each hook exactly wh
 | `wall_met` | a wall is in Kite's way, every frame it is | `on` (`"Town"`, `"Field"`, `"Dungeon"`); `from`, where he is, `to`, where his step would end, and `instead`, where the wall makes it end, each a list of x and y; `in_battle` |
 | `item_named` | a menu is about to draw an item's name, every frame | `menu`; `item`; `greyed`; `member`, on one member's page; `worn`; `wearers`, a list of `{ member, weapon, weight, worn }`; `bag`, a list of items |
 | `area_named` | a page of the Chaos Gate is about to write an area's words, every frame | `menu`, `area` |
+| `reply_named` | the mailer asks for a reply and is about to write one of the two, every frame | `mail`, its number; `port`, whose it is when it is a mod's; `answer`, 0 for the upper reply and 1 for the lower; `answers`, for each of the two what the story does for it, `{ mails, friendship, ends }`: the mails that come of it, how much more the character likes Kite, whether that character's mails are over with it or with the one it brings. Nothing in them for a mod's mail |
 | `skills_listed` | a page of a character's skills is up, every frame: Kite's Skills menu, or the one that asks a party member for a skill | `member`, 0 for Kite; `page` (`"Attack"`, `"Magic"`, `"Recovery"`, `"Strengthen"`, `"Weaken"`, `"Drain"`); `skills`, what it lists; `learned`, all they have; `drained`, how many Data Drains Kite has done |
 | `storage_listed` | a page is up that tells what Elf's Haven keeps, or how many kinds of it, every frame | `kept`, all of it, each `{ cat, id, count }`; `room`, how many kinds the game has room for |
 | `shop_listed` | a shop's Buy page is up, every frame | `shop`, `"Items"`, `"Arms"`, `"Magic"` or, for a mod's, `"Own"`; `server`, whose town it stands in; `sells`, from the top, each `{ cat, id, price }` |
@@ -385,7 +386,7 @@ the log says so.
 | `offer_skill(button, n)` | `button_held` | the same with a skill's name and its SP; grey when Kite could not use it now |
 | `offer_order(button, order)` | `button_held` | the same with an order to the party in Kite's words; grey when it could not be given now |
 | `reveal(i)` | `map_drawn` | the mark at place `i` of `e.hidden` is on the map this frame |
-| `colour({ r, g, b })` | `item_named`, `area_named` | the name in this colour; 128 is full |
+| `colour({ r, g, b })` | `item_named`, `area_named`, `reply_named` | the name, or the reply, in this colour; 128 is full |
 | `icon(picture)` | `item_named` | this picture beside the name, one of the mod's own by its name or the game's for a category of items by its number ([icons.md](icons.md)) |
 | `infection(n)` | anywhere | the infection is `n`, 0 to 100; at `infection_moved` in the place of what it was going to be |
 | `experience(n)` | `experience_gained` | they are given `n` instead, 0 for none |

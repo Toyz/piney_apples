@@ -6,8 +6,10 @@
 //! shots ([`webp`]), the textures as pictures ([`export`]), the sounds as
 //! recordings ([`sounds`]), the texts and the tables as files ([`texts`],
 //! [`tables`]), a list of what is said ([`lines`]), the models ([`models`]),
-//! the achievements ([`earned`]) and the game for another program ([`stage`]).
+//! the achievements ([`earned`]), what comes of a reply to a mail ([`answers`])
+//! and the game for another program ([`stage`]).
 
+pub mod answers;
 pub mod catch_up;
 pub mod console;
 pub mod convert;

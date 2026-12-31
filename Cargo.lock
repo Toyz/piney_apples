@@ -4675,6 +4675,7 @@ dependencies = [
  "piney-rules",
  "serde",
  "serde_json",
+ "tracing",
  "unicode-normalization",
 ]
 

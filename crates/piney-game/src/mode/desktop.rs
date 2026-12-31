@@ -989,6 +989,9 @@ impl Mode for DesktopMode {
                 if let Some(f) = self.st.stream_frame.take() {
                     break 'play f;
                 }
+                if desktop.state().rules.listening(piney_rules::HookKind::ReplyNamed) {
+                    desktop.set_answers(crate::extra::answers::of(desktop.volume()));
+                }
                 let mut frame = desktop.step(pad);
                 // The staff roll has the screen to itself.
                 if !desktop.staff_roll_running() {
