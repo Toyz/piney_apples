@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-887 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 99, format 26, iop 4, render 201, save 47, script 130, test 335, tooling 122, ui 211, video 22, volumes 170, world 267. 281 entries still have open questions - [listed below](#still-open).
+888 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 100, format 26, iop 4, render 201, save 47, script 130, test 335, tooling 122, ui 211, video 22, volumes 170, world 267. 282 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -899,9 +899,11 @@ The [reference](docs/README.md) says what is true now.
 | 885 | [Thin lines beside the signs of a pack](worklog/0885-thin-lines-beside-the-signs-of-a-pack.md) | 2026-12-30 | render |
 | 886 | [Two pull requests: the rewind borrows its frame, the paced clock](worklog/0886-two-pull-requests-the-rewind-borrows-its-frame-the-paced.md) | 2026-12-30 | ui, render |
 | 887 | [The far blur, of whole pixels at larger render scales](worklog/0887-the-far-blur-of-whole-pixels-at-larger-render-scales.md) | 2026-12-30 | render |
+| 888 | [Uneven pictures while the display slides past the game's clock](worklog/0888-uneven-pictures-while-the-display-slides-past-the-game-s.md) | 2026-12-30 | engine |
 
 ## Still open
 
+- [888. Uneven pictures while the display slides past the game's clock](worklog/0888-uneven-pictures-while-the-display-slides-past-the-game-s.md) - how it feels on the reporters' machines.
 - [887. The far blur, of whole pixels at larger render scales](worklog/0887-the-far-blur-of-whole-pixels-at-larger-render-scales.md) - whether this is all the reporter saw.
 - [886. Two pull requests: the rewind borrows its frame, the paced clock](worklog/0886-two-pull-requests-the-rewind-borrows-its-frame-the-paced.md) - how even The World's beat is on a real graphics card.
 - [881. The movies' IDCT and colour conversion written from the standards](worklog/0881-the-movies-idct-and-colour-conversion-written-from-the.md) - how the IPU itself rounds its inverse DCT, and whether it cuts the colour products as said.

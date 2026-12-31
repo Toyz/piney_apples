@@ -172,9 +172,28 @@ impl Due {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Pace {
     vblanks: f64,
+    /// The redraws since the last game frame.
+    redraws: u32,
+    /// The redraws the last game frame stayed up; 0 before the first.
+    held: u32,
 }
 
 impl Pace {
+    /// How far the first frame of a redraw may be from its time. The
+    /// display's 60 Hz slides past the game's 59.94, and while the two are
+    /// in step, a redraw a little early or late would show one frame too
+    /// short and the next too long, for seconds. So the frame comes on the
+    /// redraw the last one came on, until that is a quarter of a redraw out:
+    /// one frame then stays up a redraw longer, and the speed is the game's.
+    fn slack(&self, elapsed: f64, rate: f64) -> f64 {
+        let quarter = elapsed.min(rate) / 4.0;
+        match self.held {
+            0 => 0.0,
+            held if self.redraws >= held => -quarter,
+            _ => quarter,
+        }
+    }
+
     /// The frames due after `elapsed`, a frame every `rate` vertical
     /// blanks, at `speed` (None: normal). At normal speed at most
     /// [`MAX_CATCH_UP`], and `speed` times as many when fast; at the cap
@@ -184,26 +203,33 @@ impl Pace {
             None => 1,
             Some(Speed::Times(n)) => n,
             Some(Speed::Max) => {
-                self.vblanks = 0.0;
+                self.clear();
                 return Due::Until(now + MAX_BUDGET);
             }
         };
-        self.vblanks += elapsed.as_secs_f64() * VBLANK_HZ * f64::from(times);
+        let elapsed = elapsed.as_secs_f64() * VBLANK_HZ * f64::from(times);
+        self.vblanks += elapsed;
+        self.redraws += 1;
+        let first = rate + self.slack(elapsed, rate);
         let cap = MAX_CATCH_UP * times;
         let mut n = 0;
-        while self.vblanks >= rate && n < cap {
+        while self.vblanks >= if n == 0 { first } else { rate } && n < cap {
             self.vblanks -= rate;
             n += 1;
         }
         if n == cap {
             self.vblanks = self.vblanks.min(rate);
         }
+        if let Some(held) = self.redraws.checked_div(n) {
+            self.held = held.max(1);
+            self.redraws = 0;
+        }
         Due::Ticks(n)
     }
 
     /// Nothing owed (a new disc booted).
     pub fn clear(&mut self) {
-        self.vblanks = 0.0;
+        *self = Pace::default();
     }
 }
 

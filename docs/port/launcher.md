@@ -600,6 +600,15 @@ desktop, so under Wayland, where a window nobody sees is asked for no
 pictures, the game goes on in a hidden window; with it off it stands still
 until it is seen. A cap under 60 and fast-forward at Max go before it.
 
+**Which redraw a frame comes on.** The game's frames are due by the clock, at
+59.94 a second or 30 in The World, and a display's refresh is a little off
+that: 60 Hz slides past it once in 17 seconds. While a frame falls due just as
+a redraw comes, redraws a little early or late would show frames too short and
+too long in turn, for seconds. So a frame comes on the redraw the last one came
+on (`fast::Pace`), until that is a quarter of a redraw out; then one stays up a
+redraw longer. The speed is the game's either way. On a display whose refresh is
+no multiple of 30, such as 75 or 144 Hz, frames take turns all the time.
+
 **The page.** A section per group of the table (Display, Sound, Controls,
 Keyboard, Gameplay), then the launcher's own: Saves and Updates, kept in
 `launcher.toml`. Each row is the label, its line in muted text and a

@@ -298,7 +298,8 @@ game stays bit-exact.
 
 **The frames a redraw runs** (`fast::Pace::due`): at normal speed the
 vertical blanks since the last redraw (59.94 a second) pay for a frame
-every `frameRate` blanks, at most four (`MAX_CATCH_UP`), as before. At
+every `frameRate` blanks, at most four (`MAX_CATCH_UP`), each on the redraw
+the last one came on ([launcher.md](launcher.md)). At
 2x, 3x or 4x the blanks count that many times over, at most `4 x N`; at
 the cap what is still owed drops to one frame's worth, so a stall never
 runs the game fast afterwards. Max runs one frame, then more until 12 ms

@@ -49,6 +49,84 @@ fn the_frames_a_redraw_runs() {
     assert!(Due::Ticks(2).another(1) && !Due::Ticks(2).another(2));
 }
 
+/// The redraws each frame of the game stays up in ten minutes: a frame
+/// every `rate` blanks on a display of `hz`, each redraw up to `late` after
+/// the refresh. Starts at `from` of a redraw into a frame.
+fn stays(hz: f64, rate: f64, late: f64, from: f64) -> Vec<u32> {
+    let now = Instant::now();
+    let mut p = Pace { vblanks: from, ..Pace::default() };
+    let (mut last, mut redraws, mut seed, mut out) = (0.0, 0, 1u32, Vec::new());
+    for k in 1..=(hz * 600.0) as u32 {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        let at = f64::from(k) / hz + late * f64::from(seed >> 16) / 65536.0;
+        redraws += 1;
+        let Due::Ticks(n) = p.due(Duration::from_secs_f64(at - last), rate, None, now) else { unreachable!() };
+        last = at;
+        assert!(n <= 1, "{hz} Hz: {n} frames in a redraw at {at:.3} s");
+        if n == 1 {
+            out.push(std::mem::take(&mut redraws));
+        }
+    }
+    out
+}
+
+/// A display whose refresh is near a multiple of the game's shows each
+/// frame for the same number of redraws, however late each redraw is, but
+/// for one frame when a whole redraw has been gained on the game. The game's
+/// speed is its own on any display.
+#[test]
+fn a_frame_stays_up_as_long_as_the_last() {
+    for (hz, rate, up) in [
+        (60.0, 2.0, 2),
+        (59.94, 2.0, 2),
+        (90.0, 2.0, 3),
+        (120.0, 2.0, 4),
+        (119.88, 2.0, 4),
+        (240.0, 2.0, 8),
+        (60.0, 1.0, 1),
+        (120.0, 1.0, 2),
+    ] {
+        for from in [0.0, 0.3, 0.7] {
+            let stays = stays(hz, rate, 0.001, from);
+            let frames = 600.0 * VBLANK_HZ / rate;
+            assert!((stays.len() as f64 - frames).abs() <= 2.0, "{hz} Hz: {} frames of {frames}", stays.len());
+            let gained = 600.0 * hz - frames * f64::from(up);
+            let odd = stays[1..].iter().filter(|&&n| n != up).count();
+            assert!(odd as f64 <= gained + 2.0, "{hz} Hz, {rate}: {odd} odd frames, {gained:.0} redraws gained");
+        }
+    }
+    // Any other display: as even as its refresh allows.
+    for hz in [75.0, 144.0, 165.0] {
+        let stays = stays(hz, 2.0, 0.001, 0.0);
+        let even = 2.0 * hz / VBLANK_HZ;
+        assert!((stays.len() as f64 - 600.0 * VBLANK_HZ / 2.0).abs() <= 2.0, "{hz} Hz: {}", stays.len());
+        assert!(stays[1..].iter().all(|&n| (f64::from(n) - even).abs() < 1.5), "{hz} Hz");
+    }
+}
+
+/// From The World's frame every two blanks to the desktop's every one, and
+/// back, the pace is the new one's within a few redraws.
+#[test]
+fn the_pace_follows_a_new_rate() {
+    let now = Instant::now();
+    let mut p = Pace::default();
+    for (rate, redraws) in [(2.0, 200), (1.0, 200), (2.0, 200)] {
+        let ran: Vec<u32> = (0..redraws)
+            .map(|_| match p.due(Duration::from_secs_f64(1.0 / 60.0), rate, None, now) {
+                Due::Ticks(n) => n,
+                Due::Until(_) => panic!(),
+            })
+            .collect();
+        // One in every redraw, or in every other one.
+        let settled = &ran[6..150];
+        let even = settled.iter().zip(&settled[1..]).all(|(&a, &b)| match rate {
+            1.0 => (a, b) == (1, 1),
+            _ => a + b == 1,
+        });
+        assert!(even, "{rate}: {settled:?}");
+    }
+}
+
 /// Hold follows the control; Toggle switches on each press; the pad's
 /// button never reaches the game, the other buttons do.
 #[test]
