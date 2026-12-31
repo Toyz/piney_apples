@@ -28,7 +28,7 @@ impl Params {
     pub const DEPTH_FOG: u32 = 1 << 20;
     /// The texel at `(texel & MIN) | MAX` of `VOut.region`, unfiltered.
     pub const REGION: u32 = 1 << 21;
-    /// The texture is the frame at full size, read as the smaller copy
+    /// The texture is the frame at the game's size, read as the smaller copy
     /// [`crate::TexRef::ScaledFrame`] of `VOut.region`'s size would be.
     pub const SCALED: u32 = 1 << 22;
     /// The texture is the frame at full size, read as the point-sampled

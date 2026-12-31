@@ -953,6 +953,42 @@ mod tests {
         assert_eq!(reds[4..], [0xff, 0xff], "{reds:?}");
     }
 
+    /// The same copy of a frame drawn four times as large, where a quarter of
+    /// each of the game's pixels is red: every texel is a quarter red, not
+    /// what the four pixels at its middle happen to be.
+    #[test]
+    fn a_scaled_frame_is_of_whole_pixels_of_the_games() {
+        let Some(mut gs) = gs() else { return };
+        gs.set_scale(4);
+        let plain = DrawState::sprite(Blend::MIX, None);
+        let sprite = |x: [f32; 2], uv: [f32; 2], rgba, state: DrawState| {
+            let v = |x, y, u, v| Vertex { x, y, u, v, rgba, ..Default::default() };
+            let verts = vec![v(x[0], 0.0, 0.0, 0.0), v(x[1], 448.0, uv[0], uv[1])];
+            Cmd::Prim(Prim { kind: PrimKind::Sprite, gouraud: false, state, verts })
+        };
+        let mut frame = Frame::new();
+        frame.cmds.push(sprite([0.0, 512.0], [0.0; 2], Rgba::new(0, 0, 0, 0x80), plain.clone()));
+        let red = Rgba::new(0xff, 0, 0, 0x80);
+        frame.cmds.extend((0..512).map(|x| x as f32).map(|x| sprite([x, x + 0.25], [0.0; 2], red, plain.clone())));
+        let scaled = DrawState {
+            blend: None,
+            texture: Some(piney_render::TexState {
+                tex: TexRef::ScaledFrame { width: 256, height: 128 },
+                func: piney_render::TexFunc::Decal,
+                use_alpha: false,
+                filter: Filter::Linear,
+                wrap: Wrap::Clamp,
+            }),
+            ..plain
+        };
+        frame.cmds.push(sprite([0.0, 512.0], [256.0, 128.0], Rgba::NEUTRAL, scaled));
+        gs.render(&frame);
+        let img = gs.read_back();
+        let w = gs.target_size().0;
+        let reds: Vec<u8> = (800..808).map(|x| pixel(&img, w, x, 800)[0]).collect();
+        assert!(reds.iter().all(|r| r.abs_diff(0x40) <= 1), "{reds:?}");
+    }
+
     /// The frame point-sampled into a small copy (`TexRef::SampledFrame`,
     /// a water's `MakePacketDrawBuffTrans`): one red pixel column at x 64
     /// is texel 0 of a 4-wide copy (each texel the pixel at its centre,

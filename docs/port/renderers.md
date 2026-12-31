@@ -70,6 +70,14 @@ sixteen, and it smooths every edge there is: a triangle's, one the alpha test
 cuts out of a texture, and a shadow's. The two rules agree at one pixel to
 one, and a scale up to the window's size looks as it did.
 
+The field's far blur is made of the frame itself, shrunk to 256 x 128 and
+128 x 64 ([field.md](../engine/field.md)), each texel read from the four pixels
+at its middle. Of a frame drawn four times as large those are four of 112, or of
+448, and the blur flickered a little more than the PS2's. So for `TexRef::ScaledFrame` such a
+frame is first brought back to the game's own size, each pixel the mean of what
+it was drawn as (`canvas::shrink`), and read from there as at scale 1. At scale
+1 nothing is another.
+
 Multisampling was weighed and left out: it smooths triangles' edges only.
 What the alpha test cuts out of a texture would stay stepped, and the
 frame-buffer copies and shadow packets, which read the picture and its Z

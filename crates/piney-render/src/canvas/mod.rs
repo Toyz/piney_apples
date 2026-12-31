@@ -8,6 +8,7 @@ mod pictures;
 pub mod pixel;
 mod resolve;
 mod shadow;
+mod shrink;
 mod textures;
 
 use std::sync::Arc;
@@ -41,6 +42,7 @@ pub struct Canvas {
     copies: Vec<FrameCopy>,
     /// The shadow packets' steps ([`crate::Cmd::Shadow`]).
     shadow: shadow::ShadowGpu,
+    shrink: shrink::Shrink,
     /// The last frame's [`Frame::field_mode`].
     field_mode: bool,
     /// The last frame's [`Picture::wider`].
@@ -64,6 +66,7 @@ impl Canvas {
             target,
             copies: Vec::new(),
             shadow: shadow::ShadowGpu::new(&gpu, TARGET_FORMAT),
+            shrink: shrink::Shrink::default(),
             field_mode: false,
             wider: 1.0,
             scale: 1,
@@ -213,7 +216,9 @@ impl Canvas {
         }
         let copies = self.copies.iter().map(|c| {
             let within = |at: i32, len: u32, max: u32| at >= 0 && (at as u32 + len) * k <= max;
-            ((c.width * k, c.height * k), within(c.x, c.width, width) && within(c.y, c.height, height))
+            let fills = within(c.x, c.width, width) && within(c.y, c.height, height);
+            let k = if c.own_size { 1 } else { k };
+            ((c.width * k, c.height * k), fills)
         });
         self.textures.make_copies(&self.gpu, copies);
         self.shadow.begin();
@@ -234,7 +239,11 @@ impl Canvas {
                     let c = &self.copies[n];
                     let (x, y) = (c.x * k as i32, c.y * k as i32);
                     let to = self.textures.copy(n);
-                    copy_region(&mut encoder, &self.target.color, to, x, y, c.width * k, c.height * k);
+                    if c.own_size && k > 1 {
+                        self.shrink.run(&self.gpu, &mut encoder, &self.target.view, to, k);
+                    } else {
+                        copy_region(&mut encoder, &self.target.color, to, x, y, c.width * k, c.height * k);
+                    }
                 }
                 Some(Step::Shadow(sh)) => {
                     let Target { view, depth, .. } = &self.target;

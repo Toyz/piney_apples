@@ -112,6 +112,8 @@ pub(super) struct FrameCopy {
     pub y: i32,
     pub width: u32,
     pub height: u32,
+    /// Brought back to the frame's own size where it is drawn larger.
+    pub own_size: bool,
 }
 
 impl FrameCopy {
@@ -120,12 +122,20 @@ impl FrameCopy {
     /// pixel stage reading it through the smaller texture's grid.
     fn of(tex: &TexRef, frame: (u32, u32)) -> Option<FrameCopy> {
         match *tex {
-            TexRef::FrameBuffer { x, y, width, height } => {
-                Some(FrameCopy { x: x.into(), y: y.into(), width: width.max(1).into(), height: height.max(1).into() })
-            }
-            TexRef::ScaledFrame { .. } | TexRef::SampledFrame { .. } => {
-                Some(FrameCopy { x: 0, y: 0, width: frame.0, height: frame.1 })
-            }
+            TexRef::FrameBuffer { x, y, width, height } => Some(FrameCopy {
+                x: x.into(),
+                y: y.into(),
+                width: width.max(1).into(),
+                height: height.max(1).into(),
+                own_size: false,
+            }),
+            TexRef::ScaledFrame { .. } | TexRef::SampledFrame { .. } => Some(FrameCopy {
+                x: 0,
+                y: 0,
+                width: frame.0,
+                height: frame.1,
+                own_size: matches!(tex, TexRef::ScaledFrame { .. }),
+            }),
             _ => None,
         }
     }

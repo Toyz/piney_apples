@@ -336,7 +336,8 @@ made at start-up, draws after `GO`'s objLayer of the same priority 0
 soften while the characters (charLayer) and the effects stay sharp. The
 port draws them as `piney_desktop::draw::noiz::Sampling::shade_own`'s strips on
 `TexRef::ScaledFrame`, a texture the renderer reads through the smaller
-copy; the strips match what the game's `MakePacket` sends in eemu (places,
+copy, at any [render scale](../port/renderers.md) of whole pixels of the
+game's; the strips match what the game's `MakePacket` sends in eemu (places,
 Z, UVs, colour).
 
 The lens flare in a field is `LENSFLARE::Draw` in mode 1:
