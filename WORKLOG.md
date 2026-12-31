@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-890 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 100, format 26, iop 4, render 201, save 47, script 130, test 335, tooling 122, ui 213, video 22, volumes 170, world 267. 282 entries still have open questions - [listed below](#still-open).
+891 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 100, format 26, iop 4, render 201, save 47, script 130, test 335, tooling 122, ui 214, video 22, volumes 170, world 268. 282 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -651,7 +651,7 @@ The [reference](docs/README.md) says what is true now.
 | 637 | [A volume started alone read every volume's tables for the pad log's card and panicked](worklog/0637-a-volume-started-alone-read-every-volume-s-tables-for-the.md) | 2026-12-05 | save, build, test |
 | 638 | [Xbox-type pads on Windows read through our own XInput reader: Steam Input's virtual pad through gilrs's Windows.Gaming.Input lost presses and repeated others](worklog/0638-xbox-type-pads-on-windows-read-through-our-own-xinput.md) | 2026-12-05 | engine, test |
 | 639 | [Steam Input's virtual pad through XInput holds on a player's Windows](worklog/0639-steam-input-s-virtual-pad-through-xinput-holds-on-a-player.md) | 2026-12-06 | test, engine |
-| 640 | [The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) | 2026-12-06 | ui, content, volumes |
+| 640 | [The reference's Spring of Myst, the items events give, story PCs where they stand, Data Drain as a table of the enemies met, and the servers by their towns](worklog/0640-the-reference-s-spring-of-myst-the-items-events-give-story.md) - *corrected by [891](worklog/0891-springs-of-myst-stand-in-fields-too-not-in-lakes-only.md)* | 2026-12-06 | ui, content, volumes |
 | 641 | [PCSX2 saves are imported from the launcher: Import saves on each Library row and beside Play, Import from PCSX2 in Settings, one chooser of the cards found](worklog/0641-pcsx2-saves-are-imported-from-the-launcher-import-saves-on.md) | 2026-12-06 | ui, save |
 | 642 | [PCSX2 saves are imported by slot: the chooser shows a card's saves beside the port's twelve slots, the player picks which come and where, only the slots written over are backed up](worklog/0642-pcsx2-saves-are-imported-by-slot-the-chooser-shows-a-card-s.md) | 2026-12-09 | save, ui, tooling |
 | 643 | [The launcher's Saves page edits a slot's save: the parts' names, each value held to the game's own range and changed by the game's own steps, the changes listed before writing, a backup and Revert](worklog/0643-the-launcher-s-saves-page-edits-a-slot-s-save-the-parts.md) | 2026-12-09 | save, ui |
@@ -902,6 +902,7 @@ The [reference](docs/README.md) says what is true now.
 | 888 | [Uneven pictures while the display slides past the game's clock](worklog/0888-uneven-pictures-while-the-display-slides-past-the-game-s.md) | 2026-12-30 | engine |
 | 889 | [A foe's Protect over its life bar](worklog/0889-a-foe-s-protect-over-its-life-bar.md) | 2026-12-31 | ui |
 | 890 | [The reply that brings the next mail has a colour](worklog/0890-the-reply-that-brings-the-next-mail-has-a-colour.md) | 2026-12-31 | ui |
+| 891 | [Springs of Myst stand in fields too, not in lakes only](worklog/0891-springs-of-myst-stand-in-fields-too-not-in-lakes-only.md) | 2026-12-31 | ui, world |
 
 ## Still open
 

@@ -20,7 +20,7 @@ from (the towns' shops, the areas' treasure lists, trades, what a new game
 carries, the story events that hand it over, the Spring of Myst, and a
 table of the enemies a Data Drain takes it from) and what
 takes it; a weapon or piece of armour also says what the Spring of Myst
-gives back for it at each kind of lake, and on which servers and area
+gives back for it in each weather, and on which servers and area
 levels it knows it. Names in it are links to the item or skill
 they name. Pick a part and a category, or just type to search by name or
 `CAT ID`; **Copy** puts the console line, such as `item 10 3`, on the
@@ -34,8 +34,8 @@ the area it makes on a server, worked out as the game works it out: the
 battle level, element, weather, the dungeon's floors, a table of the
 enemies of the field and each floor, a table of what each kind of
 treasure box and statue can hold where, a map of the field generated
-from the words, and for an area with a lake its Spring of Myst: the kind of
-lake, what it does to a weapon and to armour, and how far up each
+from the words, with its spring marked, and for an area with a lake, or a lake in its field, its
+Spring of Myst: the weather, what that does to a weapon and to armour, and how far up each
 equipment ladder it knows on that server at that level. The console's `gate A B C` warps there as the Chaos Gate
 does.
 

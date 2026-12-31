@@ -172,7 +172,7 @@ pub enum Source {
     /// member, where its block plays.
     Event { event: u16, to: u16, count: i16, spot: Option<crate::story::Spot> },
     /// The Spring of Myst gives it back for `thrown`, moved `step` along
-    /// the ladder by the lake's kind (Neither answered).
+    /// the ladder by the sky (Neither answered).
     Spring { thrown: ItemId, step: i8 },
     /// The Spring of Myst gives it as an axe: the answer that names it, or
     /// with the other axe for a piece it does not know.
@@ -305,10 +305,10 @@ impl Index {
     }
 
     /// What the Spring of Myst gives back for each piece of each ladder it
-    /// can know, by every server, level half and kind of lake; and the
+    /// can know, by every server, level half and sky; and the
     /// axes. A piece given back as itself (held at row 0) is no source.
     pub(crate) fn spring(&mut self, f: &FieldUi, open: &[Server]) {
-        use crate::spring::{LAKES, Level, answer};
+        use crate::spring::{Level, SKIES, answer};
         use piney_battle::rules::spring::Answer;
         for (cat, ladder) in f.fe_tbl.iter().enumerate() {
             let most = open
@@ -320,7 +320,7 @@ impl Index {
             for &id in ladder.iter().take(most) {
                 let Some(thrown) = ItemId::of_code(((cat as i32) << 16) | i32::from(id)) else { continue };
                 for (server, level, bg) in
-                    open.iter().flat_map(|&s| Level::ALL.into_iter().flat_map(move |l| LAKES.map(|b| (s, l, b))))
+                    open.iter().flat_map(|&s| Level::ALL.into_iter().flat_map(move |l| SKIES.map(|b| (s, l, b))))
                 {
                     if let Answer::Moved { item, step, .. } = answer(f, server, level, bg, thrown) {
                         let given = ItemId::of_code(item).filter(|&g| g != thrown);

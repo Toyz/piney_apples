@@ -361,11 +361,11 @@ chip, a row), which Settings' choices now use too.
   detail's sections: Price, What it does, Where it comes from (a line per
   kind of source: the six elements' lists of a server on one line, a story
   area's places on one, every start and every trader on one, a line per
-  story event that gives it with where it plays, the Spring of Myst by kind
-  of lake), Data Drain (a table: enemy and where it is met, a mark under
+  story event that gives it with where it plays, the Spring of Myst by
+  weather), Data Drain (a table: enemy and where it is met, a mark under
   Rare, Uncommon or Common, rare first, only enemies a player meets and
   can drain), What takes it, and for a weapon or piece of armour Spring of
-  Myst (where it is known, what each kind of lake gives back as links, or
+  Myst (where it is known, what it gives back in each weather as links, or
   that it comes back with both axes).
 - **Keywords**: the address is the page's hero, a Chaos Gate address in
   one large line: the server's symbol and three slots, Word A, B and C.
@@ -376,11 +376,11 @@ chip, a row), which Settings' choices now use too.
   chosen takes its address. The area the address makes on the server is
   the detail at once: what the area is (and, where these words make a
   story area on another server, a link there), the Map (the generated
-  field, `field_map`, five bands of height, scenery, the dungeon's entrance
-  and the start as marks with a rim, scaled three times by whole pixels
+  field, `field_map`, five bands of height, scenery, the Spring of Myst,
+  the dungeon's entrance and the start as marks with a rim, scaled three times by whole pixels
   into a BMP once per address, with its legend), its words and what each
-  sets, for an area with a lake its Spring of Myst (the lake's kind and
-  `bgnum`, the step for a weapon and for armour, each ladder's known rows
+  sets, for an area with a lake or a lake in its field its Spring of Myst (where
+  it stands, the weather, the step for a weapon and for armour, each ladder's known rows
   on this server at this level, the axes), the Enemies as one table (a row per enemy by level, a column per
   place: the field, or the lake of an area with none, and every floor of
   its dungeon, a story dungeon's down to its last), and the Treasure as a table per kind of box or

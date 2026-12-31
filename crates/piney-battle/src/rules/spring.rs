@@ -2,7 +2,7 @@
 //! 15): what comes back for a piece of equipment thrown in. The spring
 //! knows the first `f_limitTbl[slot]` rows of the piece's ladder
 //! (`feTbl[category]`); answered Neither, a known piece comes back moved
-//! along it by the lake's `GetBG`, held to 0 .. that limit; an unknown one
+//! along it by the area's `GetBG`, held to 0 .. that limit; an unknown one
 //! comes back with both axes. piney-fieldui's menu and piney-codex share it.
 
 /// The Golden and Silver Axes (`category << 16 | id`: Heavy Axe 60, 61).
@@ -42,7 +42,7 @@ pub fn known(
     (row, limit)
 }
 
-/// The move along the ladder at a lake of `bgnum`: weapons (0-5) + 2 at 0
+/// The move along the ladder under the sky `bgnum`: weapons (0-5) + 2 at 0
 /// or 3, + 1 at 1 or 2, - 1 else; armour - 1 at 0 or 3, + 1 at 1 or 2,
 /// + 2 else. The answer's line and sound go by it (2 and up the success).
 pub fn step(category: i32, bgnum: i32) -> i32 {
@@ -67,7 +67,7 @@ pub enum Answer {
     BothAxes,
 }
 
-/// The spring's answer for `item` on `server` at `area_level` by a lake of
+/// The spring's answer for `item` on `server` at `area_level` under the sky
 /// `bgnum`.
 pub fn answer(fe: &[impl AsRef<[i16]>], limits: &[i16], server: i32, area_level: i32, bgnum: i32, item: i32) -> Answer {
     let cat = item >> 16;
@@ -85,9 +85,9 @@ mod tests {
     use piney_data::tables::fieldui;
     use piney_data::volume::Volume;
 
-    /// The steps by lake as `FountainMenu3` takes them.
+    /// The steps by sky as `FountainMenu3` takes them.
     #[test]
-    fn steps_by_lake() {
+    fn steps_by_sky() {
         assert_eq!((0..5).map(|bg| step(0, bg)).collect::<Vec<_>>(), [2, 1, 1, 2, -1]);
         assert_eq!((0..5).map(|bg| step(9, bg)).collect::<Vec<_>>(), [-1, 1, 1, -1, 2]);
         assert_eq!(limit_slot(3, true, 2), 18);

@@ -1251,7 +1251,8 @@ piney-battle's `kite::break_something` and `attack_cancel`); `World`'s
 
 ## The spring (40 - 42)
 
-The Spring of Myst stands in the lakes (`gimmickTbl` row 20, base type
+The Spring of Myst stands in every lake, that of field type 4 and those in
+the fields of types 2, 3, 8, 9 and 10 (`gimmickTbl` row 20, base type
 0x400000; its frames are `ccGimEtc`'s, [battle.md](battle.md) "The spring
 and the boss room's warning"). `ccThGameCtrl` opens 40 on it. The three
 menus are `FountainMenu` (0x00548060, 40), `FountainMenu2` (0x00548420,

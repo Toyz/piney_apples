@@ -546,7 +546,9 @@ impl Launcher {
 
     /// The field's map, its legend, and what it is.
     fn db_map(&self) -> AnyElement {
-        let Some(image) = self.db.made.as_ref().and_then(|m| m.map.clone()) else { return div().into_any_element() };
+        let Some(made) = &self.db.made else { return div().into_any_element() };
+        let Some(image) = made.map.clone() else { return div().into_any_element() };
+        let spring = made.area.as_ref().is_some_and(|a| a.spring.is_some());
         let side = px((kw::CELLS * super::MAP_SCALE) as f32);
         let swatch = |c: [u8; 3], label: &'static str| {
             div()
@@ -564,6 +566,7 @@ impl Launcher {
             .child(swatch(kw::GROUND[0], "Low ground"))
             .child(swatch(kw::GROUND[4], "High ground"))
             .child(swatch(kw::SCENERY, "Trees, rocks and ruins"))
+            .children(spring.then(|| swatch(kw::SPRING, "The Spring of Myst")))
             .child(swatch(kw::ENTRANCE, "The dungeon's entrance"))
             .child(swatch(kw::START, "Where the party starts"))
             .child(

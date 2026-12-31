@@ -3,7 +3,7 @@ title: piney-codex, the player's reference
 status: partial
 volumes: all
 covers: crates/piney-codex (Codex, items, keywords, enemies, members, skills, sources, trades, describe, text, spring, story), the console's items and gate, piney_data::area::field_attr, piney_data::field::skies, piney_data::dungeon::story_floors, piney_data::dungeon::random_floors, piney_data::world::grown_grunty, piney_battle::param::job_weapon, piney_battle::rules::item::stock_end, piney_battle::rules::item::npc_trade_row, piney_battle::rules::item::gift_wanted, piney_battle::rules::item::trade_rate_slot, piney_battle::rules::exp::area_entry, piney_battle::rules::restock::town_pick_limit, piney_battle::rules::spring, piney_battle::boss::fight_rows, piney_event::official::read_events, piney_data::store::disc, piney_data::store::work_image
-worklog: 624, 625, 626, 627, 628, 640, 718, 748
+worklog: 624, 625, 626, 627, 628, 640, 718, 748, 891
 ---
 
 # piney-codex, the player's reference
@@ -85,7 +85,7 @@ only in its own job's category. A shop pays half the price, toward zero
 | a trade offer | `spcDefTradeList` (members 1-17, 1-20), `npcDefTradeList` | entries with a count above 0; a PC's row by `piney_battle::rules::item::npc_trade_row(volume, id)` (from Mutation on the six NPCs 181, 180, 182, 183, 121, 120 rows 48-53, MUT main 0x0017aa60), for the ids of `npcTbl` from 30 that are not trading PCs |
 | a trading PC | `tpcTradeList[id - 66]`, ids 66-79 | trade k: what it gives, then up to three items it wants; offered while the PC's first trade names an item (`InitTradeItem` sets every `tpcTradeListSW[j][k]` from trade 0) |
 | a story event | the event scripts (`piney_event`'s IR) | each `item_add` and `item_add_menu` of the volume's own events (`n / 100` its index) and the mail events (400 on), to Kite or a member, with the place its block plays (below) |
-| the Spring of Myst | `feTbl`, `f_limitTbl` | each piece it gives back for a known one, by the step of the lake's kind; the Golden and Silver Axes for any piece (below) |
+| the Spring of Myst | `feTbl`, `f_limitTbl` | each piece it gives back for a known one, by the step of the sky; the Golden and Silver Axes for any piece (below) |
 | a field, for a Grunty food | `GetFood()` by the kind of field (`piney_battle::enemy::entry::field_food`) | lies about its scenery (`WORLD::SetFood`); one food a kind (below), none with a lake for a field or on a story map |
 | a dungeon's box place, for a Grunty food | `GetFood()` by the dungeon's type (`dungeon_food`) | of 100, 10 the Golden Egg and 20 the dungeon's food; in a lake 30 the lake's (`DUNGEON::SetItemBox`) |
 | the Flag Race | `race::prizes`, `race::prizes_gone`, by server and result | from Mutation on, in the open towns with a ranch: ranks 1-3, a time less than a second behind the third (4), any other (0); once a rank's three are given, its other prize ([flag-race.md](../engine/flag-race.md)) |
@@ -143,8 +143,8 @@ where all three are keywords, and `IsProtectArea`). `Keywords::area(server,
 | the field | `piney_data::field::generate` from `fieldSeed`, the field type, the sky, ground, objects, the story area and `IsProtectArea`; none for field type 4 |
 
 `field_map` draws a generated field's 80 x 80 height cells for the
-launcher: shaded by height, objects' chips brown, the dungeon's entrance red,
-the start yellow. It is the generator's output, not a picture the game
+launcher: shaded by height, objects' chips brown, the Spring of Myst blue,
+the dungeon's entrance red, the start yellow. It is the generator's output, not a picture the game
 draws.
 
 Two things the tables do that a reader may not expect: a few story areas
@@ -287,7 +287,7 @@ Server" (`gtTownMenuStr`).
 `f_limitTbl[server + 10 from area level 4 + 5 for category 2]` rows of
 `feTbl[category]` (the first equal id), and only the bag's categories 0-9
 can be thrown in (`FountainMenu2`), so only equipment. Answered Neither, a
-known piece comes back moved along its ladder by the lake's `bgnum`
+known piece comes back moved along its ladder by the area's `bgnum`
 (weapons + 2 at 0 or 3, + 1 at 1 or 2, else - 1; armour - 1 at 0 or 3,
 + 1 at 1 or 2, else + 2), held within 0 and the limit, so the row at the
 limit can come back though it is not known; an unknown piece comes back
@@ -296,13 +296,14 @@ with the Golden and Silver Axes (Heavy Axe 60 and 61, `0x3003c`,
 
 | what | rule |
 | --- | --- |
-| which areas | field type 4, the only one whose dungeon types are the lake's (`random[4]` 8, 2; `story[4]` 8, 2; `story_e[4]` 9, 6; types 8 and 9); the spring stands in the lake (`Area::spring`), the dungeon is below it; the fixed types of events 120, 66, 91, 16, 18 and 21 are no lake |
-| `bgnum` | `WORLD_MAN::GetBG`, the area's weather after `clamp_weather`: field type 4 keeps 0-3 and makes the rest 0, so 4 (weapons down, armour + 2) never happens at a lake; its sky (`skies(4)`) reads 0 fine by day, 1 fine by evening, 2 fine by night, 3 cloudy by day |
+| in a lake | field type 4, the only one whose dungeon types are the lake's (`random[4]` 8, 2; `story[4]` 8, 2; `story_e[4]` 9, 6; types 8 and 9); the spring stands in the lake (`Area::spring`, `Place::Lake`), the dungeon is below it; the fixed types of events 120, 66, 91, 16, 18 and 21 are no lake |
+| in a field | types 2, 3, 8, 9 and 10, which `WORLD::Generate` gives a lake (`Tables::lake_fields`): `WORLD::SetFood` puts the spring at it ([battle.md](../engine/battle.md)). A story area's field has it too, but not a map of the story's own |
+| `bgnum` | `WORLD_MAN::GetBG`, the area's weather after `clamp_weather`: field types 2, 3 and 4 keep 0-3 and make the rest 0, types 8, 9 and 10 keep 0-7. The sky reads 0 fine by day, 1 fine by evening, 2 fine by night, 3 cloudy by day, 4 rain by day, 5 rain by night, 6 storm by day, 7 storm by night, the same for all six types; so weapons down and armour + 2 is rain and storms |
 | story lakes | `eventAreaInfo`'s weather before the clamp: every story lake (33, 48, 70, 72, 89, 103, 111 where the volume has them) is 0 |
 
 An item's Spring of Myst section says where it is known (servers and level
-halves), what each kind of lake gives back (links, with where it differs),
-or that it brings both axes; an area's says its lake, the steps, and each
+halves), what it gives back under each sky (links, with where it differs),
+or that it brings both axes; an area's says where it stands and its sky, the steps, and each
 ladder's known rows there with the furthest it gives back. Both the item
 and what comes back are in the index (`Source::Spring`, `Source::SpringAxe`).
 

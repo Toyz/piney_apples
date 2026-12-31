@@ -439,7 +439,8 @@ mod tests {
     /// Every story area with an address makes the first story area with
     /// that address on its server (itself, but where rows share one), its
     /// address typed back reads as its words, and a field map is made for
-    /// those with a field; a random address makes no story area.
+    /// those with a field, its spring marked where it has one; a random
+    /// address makes no story area.
     #[test]
     fn keywords_make_their_areas() {
         use keywords::Slot;
@@ -462,9 +463,10 @@ mod tests {
                 assert_eq!(k.parse_address(typed.trim_start_matches("gate ")), Some(a.words), "{v:?} {typed}");
                 story_maps += usize::from(a.story_map);
                 assert!(!(a.story_map && a.field.is_some()));
-                if let Some(p) = a.field.filter(|_| fields < 4) {
+                if let Some(p) = a.field {
                     let map = keywords::field_map(v, &p).unwrap();
                     assert_eq!(map.len(), keywords::CELLS * keywords::CELLS);
+                    assert_eq!(map.contains(&keywords::SPRING), a.spring.is_some(), "{v:?} {typed}");
                     fields += 1;
                 }
             }

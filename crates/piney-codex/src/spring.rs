@@ -1,9 +1,10 @@
 //! The Spring of Myst (`FountainMenu3`'s answer, `piney_battle::rules::spring`)
-//! for players: which lakes it stands in, what each kind of lake does to a
-//! piece thrown in, and what it knows on each server below and from area
-//! level 4. A lake's kind is its `bgnum` (`WORLD_MAN::GetBG`), the
-//! area's weather row: field type 4 holds it below 4
-//! (`piney_data::area::clamp_weather`), so a lake is 0-3.
+//! for players: where it stands, what it does to a piece thrown in under
+//! each sky, and what it knows on each server below and from area level 4.
+//! It stands in every lake: the one field type 4 has in place of a field,
+//! and the one in a field of the types `WORLD::Generate` gives one. The sky
+//! is the area's `bgnum` (`WORLD_MAN::GetBG`), its weather row after
+//! `piney_data::area::clamp_weather`.
 
 use piney_battle::rules::spring::{self as rule, Answer};
 use piney_data::tables::fieldui::FieldUi;
@@ -15,10 +16,11 @@ use crate::keywords::{Place, time_name, weather_name};
 use crate::sources::Source;
 use crate::{Codex, Piece};
 
-/// The `bgnum`s a lake can have (field type 4's weather rows).
-pub const LAKES: [i32; 4] = [0, 1, 2, 3];
+/// The `bgnum`s an area with a spring can have: 0-3 any, 4-7 (rain and
+/// storm) the fields of types 8 to 10 alone.
+pub const SKIES: [i32; 8] = [0, 1, 2, 3, 4, 5, 6, 7];
 
-/// Where an area's spring stands, and its lake's kind.
+/// Where an area's spring stands, and the sky over it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spring {
     pub place: Place,
@@ -57,8 +59,8 @@ impl Level {
     }
 }
 
-/// What the spring gives for a piece thrown in on `server` at `level` by a
-/// lake of `bgnum`, Neither answered.
+/// What the spring gives for a piece thrown in on `server` at `level` under
+/// the sky `bgnum`, Neither answered.
 pub fn answer(f: &FieldUi, server: Server, level: Level, bgnum: i32, id: ItemId) -> Answer {
     let code = (i32::from(id.category.number()) << 16) | i32::from(id.id);
     rule::answer(f.fe_tbl, f.f_limit, server as i32, level.area_level(), bgnum, code)
@@ -94,20 +96,20 @@ fn step_words(step: i32) -> &'static str {
 }
 
 impl Codex {
-    /// A kind of lake as its sky reads (field type 4's weather and time
-    /// for the row, `piney_data::field::skies`).
-    pub fn lake_name(&self, bgnum: i32) -> String {
+    /// A sky in words: "fine by day" (`piney_data::field::skies`, of which
+    /// all the types with a spring have the same).
+    pub fn sky_name(&self, bgnum: i32) -> String {
         let skies = piney_data::field::skies(4);
         let b = bgnum.max(0) as u32;
         format!("{} by {}", weather_name(skies.weather(b)), time_name(skies.time(b)))
     }
 
-    /// The kinds of lake that move a piece of `category` by `step`, in
-    /// words: "fine by day or cloudy by day".
-    fn lakes_moving(&self, category: Category, step: i32) -> String {
+    /// The skies that move a piece of `category` by `step`, in words: "fine
+    /// by day or cloudy by day".
+    fn skies_moving(&self, category: Category, step: i32) -> String {
         let cat = i32::from(category.number());
-        let bgs: Vec<i32> = LAKES.into_iter().filter(|&b| rule::step(cat, b) == step).collect();
-        let names: Vec<String> = bgs.iter().map(|&b| self.lake_name(b)).collect();
+        let bgs: Vec<i32> = SKIES.into_iter().filter(|&b| rule::step(cat, b) == step).collect();
+        let names: Vec<String> = bgs.iter().map(|&b| self.sky_name(b)).collect();
         or(&names)
     }
 
@@ -134,7 +136,7 @@ impl Codex {
     }
 
     /// What the Spring of Myst does with a piece thrown in: where it
-    /// knows it and what each kind of lake gives back for it (as links),
+    /// knows it and what it gives back for it under each sky (as links),
     /// or that it comes back with both axes. Nothing for what cannot be
     /// thrown in.
     pub fn spring_lines(&self, id: ItemId) -> Vec<Vec<Piece>> {
@@ -155,11 +157,11 @@ impl Codex {
         }
         let mut out = vec![vec![text(format!("The Spring of Myst knows it {}", self.where_known(&at)))]];
         let cat = i32::from(id.category.number());
-        let mut steps: Vec<i32> = LAKES.map(|b| rule::step(cat, b)).to_vec();
+        let mut steps: Vec<i32> = SKIES.map(|b| rule::step(cat, b)).to_vec();
         steps.sort_by_key(|&s| std::cmp::Reverse(s));
         steps.dedup();
         for step in steps {
-            let bg = LAKES.into_iter().find(|&b| rule::step(cat, b) == step).unwrap_or(0);
+            let bg = SKIES.into_iter().find(|&b| rule::step(cat, b) == step).unwrap_or(0);
             // The result by server and level: the same but where held.
             let mut given: Vec<(ItemId, Vec<(Server, Level)>)> = Vec::new();
             for &(s, l) in &at {
@@ -171,8 +173,8 @@ impl Codex {
                 }
             }
             let mut line = vec![text(format!(
-                "At a lake {}, answered Neither, it comes back {}: ",
-                self.lakes_moving(id.category, step),
+                "In weather {}, answered Neither, it comes back {}: ",
+                self.skies_moving(id.category, step),
                 step_words(step)
             ))];
             let n = given.len();
@@ -193,8 +195,9 @@ impl Codex {
         out
     }
 
-    /// An area's Spring of Myst: its lake's kind, what that does to a
-    /// weapon and to armour, and how much of each ladder it knows here.
+    /// An area's Spring of Myst: where it stands under which sky, what that
+    /// does to a weapon and to armour, and how much of each ladder it knows
+    /// here.
     pub fn spring_area_lines(&self, a: &crate::keywords::Area) -> Vec<Vec<Piece>> {
         let Some(sp) = a.spring else { return Vec::new() };
         let f = piney_data::tables::fieldui::of(self.volume);
@@ -202,9 +205,9 @@ impl Codex {
         let level = Level::of(at);
         let mut out = vec![
             vec![text(format!(
-                "The Spring of Myst stands in the {}: a lake {}",
+                "The Spring of Myst stands in the {}, in weather {}",
                 sp.place.name(),
-                self.lake_name(sp.bgnum)
+                self.sky_name(sp.bgnum)
             ))],
             vec![text(format!(
                 "Throw in a weapon it knows and answer Neither: it comes back {} its ladder; a piece of armour comes back {} (held at the ladder's first, and at the last it gives here)",
@@ -251,7 +254,7 @@ impl Codex {
     }
 
     /// The spring among an item's sources: the pieces it gives this one
-    /// back for, by kind of lake; or, for an axe, how it gives that.
+    /// back for, by sky; or, for an axe, how it gives that.
     pub(crate) fn spring_source_lines(&self, id: ItemId) -> Vec<Vec<Piece>> {
         let mut by_step: Vec<(i8, Vec<ItemId>)> = Vec::new();
         let mut axe = false;
@@ -277,7 +280,7 @@ impl Codex {
                     }
                     line.push(self.item_link(t));
                 }
-                line.push(text(format!(" at a lake {}", self.lakes_moving(id.category, i32::from(step)))));
+                line.push(text(format!(" in weather {}", self.skies_moving(id.category, i32::from(step)))));
                 line
             })
             .collect();
@@ -302,39 +305,77 @@ mod tests {
     use crate::keywords::Slot;
     use crate::test_volumes;
 
-    /// Every lake on every volume is of kind 0-3, at the place whose
-    /// dungeon is a lake type; the story's lakes are field type 4's story
-    /// areas, all of kind 0 (`eventAreaInfo`'s weather).
+    /// The field types with a spring, and the skies each can have, on every
+    /// volume: the lake (4) and the fields with a lake in them.
+    const WITH: [(i32, usize); 6] = [(4, 4), (2, 4), (3, 4), (8, 8), (9, 8), (10, 8)];
+
+    /// A spring stands in every area of those types that is no map of the
+    /// story's own, in the lake or the field, and in no other; every sky the
+    /// types can have comes up. The story's lakes are all under sky 0
+    /// (`eventAreaInfo`'s weather).
     #[test]
-    fn lakes_and_their_kinds() {
+    fn springs_and_their_skies() {
         for v in test_volumes() {
             let c = Codex::of(v);
             let k = &c.keywords;
+            let mut seen = std::collections::BTreeSet::new();
             let ids = |slot| k.words.iter().filter(move |w| w.slot == slot).map(|w| w.id);
-            let (mut lakes, mut areas) = (0, 0);
+            let (mut springs, mut areas) = (0, 0);
             for a in ids(Slot::A).step_by(3) {
                 for b in ids(Slot::B).step_by(5) {
-                    for w in ids(Slot::C).step_by(11) {
+                    for w in ids(Slot::C).step_by(5) {
                         let Some(area) = k.area(Server::Delta, [a, b, w]) else { continue };
                         areas += 1;
-                        let four = area.code.attrs.field_type == 4;
-                        assert_eq!(area.spring.is_some(), four, "{v:?} {:?}", area.words);
+                        let ft = area.code.attrs.field_type;
+                        let with = WITH.iter().any(|&(t, _)| t == ft) && !area.story_map;
+                        assert_eq!(area.spring.is_some(), with, "{v:?} {:?}", area.words);
                         if let Some(sp) = area.spring {
-                            assert!(LAKES.contains(&sp.bgnum), "{v:?} {:?}", area.words);
-                            assert_eq!(sp.place, Place::Lake);
-                            assert!(!c.spring_area_lines(&area).is_empty());
-                            lakes += 1;
+                            assert_eq!(sp.place, if area.lake() { Place::Lake } else { Place::Field });
+                            assert!(plain_lines(&c.spring_area_lines(&area)).contains(&sp.place.name()));
+                            seen.insert((ft, sp.bgnum));
+                            springs += 1;
                         }
                     }
                 }
             }
-            assert!(lakes > 0 && lakes < areas, "{v:?}: {lakes} of {areas}");
+            assert!(springs > 0 && springs < areas, "{v:?}: {springs} of {areas}");
+            let all = WITH.iter().flat_map(|&(t, n)| SKIES[..n].iter().map(move |&b| (t, b)));
+            assert_eq!(seen, all.collect(), "{v:?}");
             let story: Vec<i32> = k.stories.iter().map(|s| s.code).filter(|&n| k.story_lake(n)).collect();
             assert!(story.len() >= 5, "{v:?} {story:?}");
             for n in story {
                 if let Some(a) = k.story_area(n) {
                     assert_eq!(a.spring.map(|s| s.bgnum), Some(0), "{v:?} {n}");
                 }
+            }
+        }
+    }
+
+    /// All those types read a sky the same way, so one name stands for it.
+    #[test]
+    fn one_name_a_sky() {
+        let lake = piney_data::field::skies(4);
+        for (ft, n) in WITH {
+            let own = piney_data::field::skies(ft as u32);
+            for b in 0..n as u32 {
+                assert_eq!((own.weather(b), own.time(b)), (lake.weather(b), lake.time(b)), "type {ft}, sky {b}");
+            }
+        }
+    }
+
+    /// In rain and storms the spring turns round: armour comes back two
+    /// places up and a weapon one down, and both are told of and in the
+    /// index.
+    #[test]
+    fn rain_favours_armour() {
+        for v in test_volumes() {
+            let c = Codex::of(v);
+            let f = piney_data::tables::fieldui::of(v);
+            let id = |cat: usize, row: usize| ItemId { category: Category::ALL[cat], id: f.fe_tbl[cat][row] as u16 };
+            for (thrown, given, step) in [(id(6, 0), id(6, 2), 2), (id(0, 1), id(0, 0), -1)] {
+                assert!(c.sources(given).contains(&Source::Spring { thrown, step }), "{v:?} {thrown:?}");
+                let lines = plain_lines(&c.spring_lines(thrown));
+                assert!(lines.contains("rain by day, rain by night, storm by day or storm by night"), "{v:?}: {lines}");
             }
         }
     }

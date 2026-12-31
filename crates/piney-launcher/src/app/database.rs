@@ -1047,8 +1047,8 @@ mod tests {
 
     /// On every volume the Characters tab lists the story's PCs after the
     /// members, each telling where the events stand it; a link to one
-    /// lands there; an item an event gives and a lake's area show the
-    /// event and the Spring of Myst.
+    /// lands there; an item an event gives and a piece the Spring of Myst
+    /// knows show the event and the spring.
     #[test]
     fn story_pcs_events_and_the_spring() {
         for v in Volume::PLAYED {

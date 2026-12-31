@@ -246,8 +246,8 @@ pub struct Area {
     /// What `WORLD::Generate` takes, None for field type 4 (no field) and
     /// for a story map.
     pub field: Option<field::Params>,
-    /// The Spring of Myst: in the place whose dungeon is of a lake type
-    /// (8, 9), its kind the area's `bgnum`.
+    /// The Spring of Myst: in the lake of field type 4, or at the lake of a
+    /// generated field that has one (`WORLD::SetFood`).
     pub spring: Option<crate::spring::Spring>,
 }
 
@@ -385,10 +385,6 @@ impl Keywords {
             Place::Floor(_) => types[main],
             Place::Field | Place::Lake => types[0],
         };
-        let spring = places.iter().find_map(|&p| {
-            let lake = p != Place::Field && piney_data::dungeon::is_lake(type_at(p));
-            lake.then_some(crate::spring::Spring { place: p, bgnum: a.weather })
-        });
         let enemies = places
             .iter()
             .map(|&p| {
@@ -434,6 +430,11 @@ impl Keywords {
             protect: t.is_protect_area(code.event, false),
             skip_init: false,
         });
+        let lake = match field {
+            Some(p) => field::tables_of(self.volume).lake_fields.contains(&p.field_type),
+            None => !has_field && piney_data::dungeon::is_lake(types[0]),
+        };
+        let spring = lake.then_some(crate::spring::Spring { place: places[0], bgnum: a.weather });
         let field_food = FieldKind::of(a.field_type).filter(|_| !story_map).and_then(food_of);
         let foods = Foods {
             field: field_food,
@@ -496,17 +497,20 @@ fn field_attr(a: &WordAttrs) -> i32 {
 pub const CELLS: usize = field::MAP;
 
 /// The map's colours: the ground in five bands of height, low to high,
-/// then the scenery's chips, the dungeon's entrance and the start.
+/// then the scenery's chips, the Spring of Myst, the dungeon's entrance and
+/// the start.
 pub const GROUND: [[u8; 3]; 5] = [[22, 58, 40], [34, 84, 52], [52, 112, 64], [86, 140, 78], [132, 170, 104]];
 pub const SCENERY: [u8; 3] = [92, 64, 44];
+pub const SPRING: [u8; 3] = [92, 184, 255];
 pub const ENTRANCE: [u8; 3] = [232, 72, 72];
 pub const START: [u8; 3] = [255, 224, 122];
 const EDGE: [u8; 3] = [16, 16, 16];
 
 /// A field's map: the generated heights in [`GROUND`]'s five bands, the
-/// scenery's chips, the dungeon's entrance and the start as marks three
-/// chips wide with a dark rim; a colour per height cell, `CELLS` x
-/// `CELLS` with y down the rows. Or why the generator gave up.
+/// scenery's chips, the Spring of Myst at its lake, the dungeon's entrance
+/// and the start as marks three chips wide with a dark rim; a colour per
+/// height cell, `CELLS` x `CELLS` with y down the rows. Or why the
+/// generator gave up.
 pub fn field_map(v: Volume, p: &field::Params) -> Result<Vec<[u8; 3]>, String> {
     let t = field::tables_of(v);
     let f = field::generate(t, p).map_err(|e| e.to_string())?;
@@ -545,6 +549,9 @@ pub fn field_map(v: Volume, p: &field::Params) -> Result<Vec<[u8; 3]>, String> {
             }
         }
     };
+    if let Some(o) = f.objects.iter().find(|o| o.kind == field::Kind::Lake) {
+        mark([o.x, o.y], SPRING);
+    }
     if let Some(e) = f.entrance {
         mark(e, ENTRANCE);
     }
