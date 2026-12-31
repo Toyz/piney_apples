@@ -1,22 +1,54 @@
 //! Not the game's: the rules' `ScreenDrawn` hook (docs/port/rules.md), asked
 //! just before the menu task draws the display.
 
+use piney_battle::param::ty;
+use piney_data::save::offset;
 use piney_data::tables::sjis;
+use piney_fieldui::disp::life_bar;
 use piney_fieldui::spr::Packet;
 use piney_fieldui::{CharInfo, World};
-use piney_rules::hook::{ScreenDrawn, Seen, Stage, Target};
+use piney_rules::hook::{Protect, ScreenDrawn, Seen, Stage, Target};
 use piney_rules::screen::{Piece, Screen};
 use piney_rules::{Action, Hook, HookKind};
 
 use super::AreaMode;
 
-/// What a rule is told of `c`.
-fn seen(who: Target, c: &CharInfo) -> Seen {
-    let over = (c.bar_res == 1).then_some([c.bar.0, c.bar.1]);
-    Seen { who, name: sjis::decode(&c.name), hp: c.hp.into(), max_hp: c.max_hp.into(), over }
-}
-
 impl AreaMode {
+    /// What a rule is told of `c`, a foe of the game's or anyone else.
+    fn seen(&self, who: Target, c: &CharInfo) -> Seen {
+        let ctrl = &self.ui.ctrl;
+        // As `enemy_bars` has it: a scene or the eye view may have none.
+        let bars = ctrl.target_forbid == 0 && !(ctrl.volume.early() && self.world.eye_view());
+        let over = match who {
+            Target::Foe { .. } => bars.then(|| life_bar(ctrl.volume, ctrl.margin.into(), c.bar)),
+            _ => Some(c.bar),
+        };
+        Seen {
+            who,
+            name: sjis::decode(&c.name),
+            hp: c.hp.into(),
+            max_hp: c.max_hp.into(),
+            over: over.filter(|_| c.bar_res == 1).map(Into::into),
+            distance: c.cmnd_dist as i32,
+            protect: self.protect(c.handle),
+        }
+    }
+
+    /// The gauge `rules::damage` fills, told as what is left; none while
+    /// nothing fills it, which is until Kite has the bracelet (`plcol`).
+    fn protect(&self, handle: u32) -> Option<Protect> {
+        let c = self.world.combat();
+        let i = super::handle_index(&self.world, handle)?;
+        let row = &c.scene.chars.get(i)?.foe_state()?.row;
+        let p = c.scene.param(i)?;
+        let most = i32::from(row.max_pp);
+        let drained = row.base.ty & ty::ENEMY != 0 && c.data.t.check_drain_enemy(row.base.id.into());
+        let broken = i32::from(p.pp_count);
+        let left = if broken > 0 { 0 } else { (most - i32::from(p.pp)).max(0) };
+        let wears = self.world.state().save.u8(offset::PLCOL) != 0;
+        (wears && most > 0 && p.pp >= 0 && !drained).then_some(Protect { left, most, broken })
+    }
+
     /// What the rules draw on this frame's screen and leave out of it, the
     /// display being drawn from `w`.
     pub(super) fn rules_screen(&mut self, w: &World) {
@@ -44,10 +76,10 @@ impl AreaMode {
 
     fn screen_drawn(&self, w: &World) -> ScreenDrawn {
         let party = w.party.iter().zip(w.party_id).filter_map(|(c, id)| Some((c.as_ref()?, id)));
-        let party: Vec<(u32, Seen)> = party.map(|(c, id)| (c.handle, seen(Target::Member(id), c))).collect();
+        let party: Vec<(u32, Seen)> = party.map(|(c, id)| (c.handle, self.seen(Target::Member(id), c))).collect();
         let who = |c: &CharInfo| {
             let id = self.world.command_sorted().iter().find(|x| x.0.handle() == c.handle)?.0;
-            Some(seen(self.world.rules_target(id), c))
+            Some(self.seen(self.world.rules_target(id), c))
         };
         let others = w.sorted.iter().filter(|c| party.iter().all(|p| p.0 != c.handle)).filter_map(who);
         let others: Vec<Seen> = others.collect();

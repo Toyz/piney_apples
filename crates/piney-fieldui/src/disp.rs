@@ -1153,6 +1153,15 @@ fn panels(m: &mut MenuCtrl, x: &mut Ctx) {
 /// as the overlay loads (OUT 0x0073d730, QUA 0x0063a2b0): 320 on every disc.
 const PARTY_ICONS_Y: i32 = 320;
 
+/// Where the life bar of a foe on the screen is held, 20 right of its left end:
+/// `bar` ([`CharInfo::bar`]) kept off the edges, `margin` past the 512.
+pub fn life_bar(volume: piney_data::volume::Volume, margin: i32, bar: (i32, i32)) -> (i32, i32) {
+    match volume.first() {
+        true => (bar.0, bar.1.clamp(0, 336)),
+        false => (bar.0.clamp(26 - margin, 486 + margin), bar.1.clamp(90, 436)),
+    }
+}
+
 /// The enemies' life bars over them, or "ENEMY" and an arrow at the
 /// screen's edge (0x00520ae4 - 0x00521440). Japan's Vols. 1 and 2 have
 /// none in the eye view and put a protect break's mark by a point of its
@@ -1175,11 +1184,7 @@ fn enemy_bars(m: &mut MenuCtrl, x: &mut Ctx) {
         x.world.sorted.iter().filter(|c| c.is(0xe0) && c.condition[0] == 0).take(12).cloned().collect();
     for c in list.iter().rev() {
         if c.bar_res == 1 {
-            let (px, py) = if first {
-                (c.bar.0, c.bar.1.clamp(0, 336))
-            } else {
-                (c.bar.0.clamp(26 - past, 486 + past), c.bar.1.clamp(90, 436))
-            };
+            let (px, py) = life_bar(m.volume, past, c.bar);
             let d = c.cmnd_dist;
             let s4 = if d < 400.0 {
                 128

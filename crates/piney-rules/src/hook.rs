@@ -1505,6 +1505,23 @@ pub struct Seen {
     /// The point over its head where a foe's life bar stands, or None out of
     /// sight.
     pub over: Option<[i32; 2]>,
+    /// How far it is from Kite.
+    pub distance: i32,
+    /// A foe's, or None where there is none to break: people, things, what a
+    /// Data Drain has left, and anybody until Kite has the bracelet.
+    pub protect: Option<Protect>,
+}
+
+/// A foe's Protect. Blows and spells wear it down beside its HP, each kind at
+/// a rate of its own; at nothing it breaks, and Data Drain works until it is
+/// back.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Protect {
+    /// What is left of it, 0 while it is broken.
+    pub left: i32,
+    pub most: i32,
+    /// The frames until it is back, 0 while it holds: 300 as it breaks.
+    pub broken: i32,
 }
 
 #[cfg(test)]

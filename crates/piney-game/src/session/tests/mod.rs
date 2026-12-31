@@ -6535,6 +6535,7 @@ mod own_sounds;
 mod own_statue;
 mod own_weapon;
 mod people;
+mod protect_gauge;
 mod quick_slots;
 mod quiet_finds;
 mod spots;

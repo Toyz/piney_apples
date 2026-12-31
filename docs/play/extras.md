@@ -98,6 +98,11 @@ Each has a switch on the launcher's **Mods** page, and options where it says so.
   use their skills, and Kite follows and fights on his own. The name of the one
   you play is yellow. Kite is back by himself for the story's scenes, in towns,
   and when they fall. Both buttons can be changed.
+- **Protect gauge**. A blue bar over a foe's life
+  bar shows what is left of its Protect, once Kite has the bracelet, so you
+  see how close it is to a Protect Break. Once it is broken the bar is gold and runs down until the
+  Protect is back: the time you have for a Data Drain. Its options show it
+  on the target alone, and with numbers.
 - **Kite's outfit**. Kite wears the green he
   begins in all through the game, or the red one from the start, on the field
   and in the menus. Its options turn the outfit to any colour. The films stay

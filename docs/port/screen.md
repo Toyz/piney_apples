@@ -2,7 +2,7 @@
 title: A mod's own display
 status: solid
 volumes: all
-covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen, Page, Row), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, Session::rules_screen, piney_fieldui::menus::under, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/appraiser, mods/foe-health, mods/desk-card
+covers: piney_rules::screen (Drawing, Figure, Align, Picture, Part, Piece, Screen), piney_rules::hook (ScreenDrawn, Seen, Protect, Page, Row), the actions Show, HidePiece and MovePiece, piney_mods::drawing (draw_text, draw_box, draw_window, draw_icon, draw_picture), piney_fieldui::overlay, AreaMode::rules_screen, Session::rules_screen, piney_fieldui::menus::under, piney_render::TexRef::Picture, piney_world::map::MapState::moved, mods/appraiser, mods/foe-health, mods/desk-card
 worklog: 808, 846, 850, 866
 ---
 
@@ -80,10 +80,35 @@ Places and sizes may be fractions; they are taken to the nearest whole.
 | `in_battle` | |
 | `party` | Kite and those with him, each `{ id, name, leads, can_lead, hp, max_hp, sp, max_sp }` |
 | `target` | the one the action button is on, as those in `seen`, or nothing |
-| `seen` | everyone and everything near: the party first, then the rest from the nearest. Each `{ who, name, hp, max_hp, over }`: `who`, [a target](mods.md#the-hooks); `over`, the point over its head where a foe's life bar stands, x and y, or nothing when it is out of sight |
+| `seen` | everyone and everything near: the party first, then the rest from the nearest. Each `{ who, name, hp, max_hp, over, distance, protect }`: `who`, [a target](mods.md#the-hooks); `over`, the point over its head where a foe's life bar stands, x and y, or nothing when it is out of sight or the game shows no life bars; `distance`, how far it is from Kite; `protect`, [a foe's Protect](#a-foes-protect), or nothing |
 
 **A menu is drawn under what a script draws**, and so is a line someone says. Most
 scripts want to return at once while `e.menu` or `e.event` holds, as above.
+
+## A foe's Protect
+
+Blows wear a foe's Protect down, and when nothing is left it breaks and the foe can be
+Data Drained. The game shows the break alone. `protect` on one of `seen`, or on `target`, is
+`{ left, most, broken }`: what is left of it and the most it has, and, once it is broken, how
+many frames until it is back, from 300 down, ten seconds. `left` is 0 all that time. Then it
+begins again at half of `most`, and a boss's from the second time on at a quarter.
+
+A foe that cannot be broken, one that has been drained, a person and a box have none, and
+neither has anybody until Kite has the bracelet: before that no blow wears it.
+
+```lua
+function screen_drawn(e)
+    for _, foe in ipairs(e.seen) do
+        if foe.protect and foe.over and foe.protect.broken > 0 then
+            local seconds = math.ceil(foe.protect.broken / 30)
+            draw_text({ x = foe.over[1], y = foe.over[2] - 24, text = seconds .. " s", align = "Centre" })
+        end
+    end
+end
+```
+
+The bundled rule **Protect gauge** (`crates/piney-rules/src/bundled/protect_gauge.rs`) draws it
+as a bar.
 
 ## Beside a page of the game's
 

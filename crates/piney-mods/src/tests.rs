@@ -554,8 +554,10 @@ fn foe_health_draws_a_bar_over_each_foe() {
         hp,
         max_hp: 200,
         over,
+        distance: 300,
+        protect: None,
     };
-    let mia = Seen { who: Target::Member(1), name: "Mia".into(), hp: 90, max_hp: 100, over: Some([50, 60]) };
+    let mia = Seen { who: Target::Member(1), name: "Mia".into(), over: Some([50, 60]), ..foe(90, None) };
     let near = foe(100, Some([200, 150]));
     let screen = |menu| {
         let seen = vec![mia.clone(), near.clone(), foe(40, None), foe(200, Some([300, 90])), foe(0, Some([1, 1]))];

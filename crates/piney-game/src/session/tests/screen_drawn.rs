@@ -124,7 +124,7 @@ fn same(
 
 /// Those of `a` that `b` has not, and of `b` that `a` has not, both in one
 /// order.
-fn differ<'a>(a: &'a Frame, b: &'a Frame) -> [Vec<(&'a Prim, Option<&'a piney_render::Upload>)>; 2] {
+pub(super) fn differ<'a>(a: &'a Frame, b: &'a Frame) -> [Vec<(&'a Prim, Option<&'a piney_render::Upload>)>; 2] {
     let (a, b) = (prims(a), prims(b));
     let mut left = b.clone();
     let mut gone = Vec::new();
@@ -148,14 +148,14 @@ fn halved(whole: &Prim, half: &Prim) -> bool {
         && both.next().is_some()
 }
 
-fn painter(s: &mut Session) {
+pub(super) fn painter(s: &mut Session) {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| piney_rules::register(&Painter).expect("the toy rule"));
     s.console("rule painter on");
 }
 
 /// `f` as a picture called `name`, where `PINEY_SHOTS` names a folder.
-fn keep(s: &Session, f: &Frame, name: &str) {
+pub(super) fn keep(s: &Session, f: &Frame, name: &str) {
     let Ok(dir) = std::env::var("PINEY_SHOTS") else { return };
     let mut gs = crate::render::headless(s.env.archive.clone()).unwrap();
     gs.render(f);
@@ -164,7 +164,7 @@ fn keep(s: &Session, f: &Frame, name: &str) {
     std::fs::write(to, piney_data::png::encode(w, h, &gs.read_back())).unwrap();
 }
 
-fn frame(s: &mut Session) -> Frame {
+pub(super) fn frame(s: &mut Session) -> Frame {
     let mut pad = Pad::default();
     pad.read(&Raw { analog: true, lx: 128, ly: 128, rx: 128, ry: 128, ..Raw::default() });
     let f = s.step(&pad);
@@ -408,7 +408,7 @@ fn foe_health_in_a_field() {
 }
 
 /// What the painter was told of the last frame.
-fn told(s: &mut Session) -> ScreenDrawn {
+pub(super) fn told(s: &mut Session) -> ScreenDrawn {
     let Stage::Area(a) = &s.stage else { panic!("not in The World") };
     a.world().state().rules.state(PAINTER).expect("told").saved::<Option<ScreenDrawn>>().expect("told")
 }
