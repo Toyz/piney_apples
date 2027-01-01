@@ -8,7 +8,7 @@ starting with .hack//Infection. One file per entry under
 Code says what; the worklog says *how we found out* and *why it is that way*.
 The [reference](docs/README.md) says what is true now.
 
-891 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 100, format 26, iop 4, render 201, save 47, script 130, test 335, tooling 122, ui 214, video 22, volumes 170, world 268. 282 entries still have open questions - [listed below](#still-open).
+892 entries: audio 67, battle 220, build 84, content 30, decomp 48, disc 10, engine 101, format 26, iop 4, render 201, save 47, script 130, test 335, tooling 123, ui 214, video 22, volumes 170, world 268. 282 entries still have open questions - [listed below](#still-open).
 
 | # | Entry | Date | Area |
 | ---: | --- | --- | --- |
@@ -903,6 +903,7 @@ The [reference](docs/README.md) says what is true now.
 | 889 | [A foe's Protect over its life bar](worklog/0889-a-foe-s-protect-over-its-life-bar.md) | 2026-12-31 | ui |
 | 890 | [The reply that brings the next mail has a colour](worklog/0890-the-reply-that-brings-the-next-mail-has-a-colour.md) | 2026-12-31 | ui |
 | 891 | [Springs of Myst stand in fields too, not in lakes only](worklog/0891-springs-of-myst-stand-in-fields-too-not-in-lakes-only.md) | 2026-12-31 | ui, world |
+| 892 | [Chance for mods: dice that a replay repeats, and numbers that go with a seed](worklog/0892-chance-for-mods-dice-that-a-replay-repeats-and-numbers-that.md) | 2026-12-31 | tooling, engine |
 
 ## Still open
 

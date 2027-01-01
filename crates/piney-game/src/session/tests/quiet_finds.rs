@@ -1,5 +1,5 @@
 //! Not the game's: the rules' `ItemShown` hook (docs/port/rules.md) at a
-//! chest's item, by the bundled rule Quiet finds.
+//! chest's item, by the bundled rule Quiet finds and by the Randomizer, a mod.
 
 use piney_battle::enemy::entry::Kind;
 use piney_data::save::bag;
@@ -157,6 +157,33 @@ fn a_full_bag_still_asks() {
     let f = found(&mut s, &mut pad);
     assert!(f.still > 50 && f.window > 50 && f.waits, "{f:?}");
     assert_eq!((f.more, f.lines.len()), (0, 0), "{f:?}");
+}
+
+/// The example mod `mods/randomizer` at a chest: with one seed it holds the same
+/// each time, of the kind the game has in it. Without one the game gets its own,
+/// and the same again when it is played the same.
+#[test]
+fn a_seed_says_what_a_chest_holds() {
+    crate::test_mods::load();
+    for disc in ["infection", "outbreak-jp"] {
+        let holds = |lines: &[&str]| {
+            let (mut s, mut pad) = at_a_chest(disc, lines)?;
+            let item = found(&mut s, &mut pad).item;
+            let rules = &nc::world(&s).state().rules;
+            assert!(rules.frame > 0);
+            let seed = rules.state("randomizer").map(|s| s.saved::<serde_json::Value>()["seed"].clone());
+            Some((item, seed.and_then(|seed| seed.as_i64())))
+        };
+        let Some((games, None)) = holds(&[]) else { continue };
+        let of = |seed: i64| holds(&["rule randomizer on", &format!("rule randomizer seed {seed}")]).unwrap().0;
+        let items = [1, 2, 3, 4].map(of);
+        assert!(items.iter().all(|i| i >> 16 == games >> 16), "{disc}: {items:x?}, {games:x}");
+        assert!(items.iter().any(|i| *i != games), "{disc}: {items:x?}");
+        assert_eq!(items[0], of(1), "{disc}");
+        let own = holds(&["rule randomizer on"]).unwrap();
+        assert_eq!(own, holds(&["rule randomizer on"]).unwrap(), "{disc}");
+        assert_eq!(own.0, of(own.1.expect("a seed of its own")), "{disc}");
+    }
 }
 
 /// Pictures of three lines at the side after a chest, for the eye:

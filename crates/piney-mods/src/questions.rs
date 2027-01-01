@@ -12,6 +12,7 @@ use piney_data::save::{EVENT_DONE, EVENT_FLAGS, bag};
 use piney_data::store::{self, Table};
 use piney_data::words::Step;
 use piney_rules::carry::{self, Limit};
+use piney_rules::chance::{self, Dice};
 use piney_rules::hook::{Carried, Idol, Place};
 use piney_rules::scenery::{self, Landmark};
 use piney_rules::{Action, Character, Config, Cx, Manifest, Met, Others, Point, SaveData, Stand, Volume};
@@ -32,6 +33,7 @@ pub(crate) struct Known {
     pub on: bool,
     pub volume: Volume,
     pub save: SaveData,
+    pub frame: u32,
     pub party: Vec<i32>,
     pub stands: Vec<Stand>,
     /// Where the people the rules have put here stand.
@@ -46,6 +48,8 @@ pub(crate) struct Known {
     /// What other rules have done as it called them, not yet among its own
     /// actions.
     pub done: Mutex<Vec<Action>>,
+    /// The rule's own, thrown on as it asks.
+    pub dice: Mutex<Dice>,
 }
 
 /// Whose place is asked for: one of the party, or someone of the rule's own.
@@ -54,6 +58,15 @@ pub(crate) struct Known {
 enum Whose {
     Member(i32),
     Person(String),
+}
+
+/// What a number goes with ([`chance::of_text`]): a text, or a number as it is
+/// written.
+#[derive(Deserialize)]
+#[serde(untagged, expecting = "a text or a whole number first")]
+enum Key {
+    Number(i64),
+    Text(String),
 }
 
 /// A [`Landmark`] and how far it is.
@@ -86,7 +99,7 @@ impl Question {
     }
 }
 
-pub(crate) const QUESTIONS: [Question; 22] = [
+pub(crate) const QUESTIONS: [Question; 24] = [
     Question { name: "bag", takes: 1, answer: |k, v| on(v, |(member,)| bag_of(k, member)) },
     Question {
         name: "item_count",
@@ -194,7 +207,33 @@ pub(crate) const QUESTIONS: [Question; 22] = [
         takes: 1,
         answer: |k, v| on(v, |(n,): (usize,)| n < EVENT_FLAGS && k.save.event_flag(n) & EVENT_DONE != 0),
     },
+    Question {
+        name: "random",
+        takes: 2,
+        answer: |k, v| {
+            let (from, to) = serde_json::from_value(v)?;
+            let mut dice = k.dice.lock().unwrap_or_else(PoisonError::into_inner);
+            thrown(dice.throw(k.rule.id, k.frame, from..=to), from, to)
+        },
+    },
+    Question {
+        name: "random_for",
+        takes: 3,
+        answer: |_, v| {
+            let (key, from, to) = serde_json::from_value(v)?;
+            let key = match key {
+                Key::Number(n) => n.to_string(),
+                Key::Text(text) => text,
+            };
+            thrown(chance::of_text(&key, from..=to), from, to)
+        },
+    },
 ];
+
+/// What came up of the numbers `from` to `to`.
+fn thrown(n: Option<i64>, from: i64, to: i64) -> Result<Value, serde_json::Error> {
+    n.map(Value::from).ok_or_else(|| serde::de::Error::custom(format!("there is no number from {from} to {to}")))
+}
 
 /// What stands at `place` of the game's tables as they are in play, the mods'
 /// changes in them; past a `*`, what stands there in each row. None for a
@@ -265,12 +304,13 @@ fn on<T: DeserializeOwned, A: Serialize>(given: Value, answer: impl Fn(T) -> A) 
 impl Known {
     /// What the rule at `cx` may ask about, a copy of its own: a script may
     /// run on a thread beside.
-    pub fn of(cx: &Cx<'_>) -> Known {
+    pub fn of(cx: &Cx<'_>, dice: Dice) -> Known {
         Known {
             rule: cx.manifest,
             on: cx.on,
             volume: cx.volume,
             save: cx.save.clone(),
+            frame: cx.frame,
             party: cx.party.to_vec(),
             stands: cx.stands.to_vec(),
             people: cx.people.to_vec(),
@@ -282,6 +322,7 @@ impl Known {
             config: cx.config.clone(),
             others: Arc::clone(cx.others),
             done: Mutex::default(),
+            dice: Mutex::new(dice),
         }
     }
 
@@ -291,6 +332,7 @@ impl Known {
             volume: self.volume,
             on: self.on,
             save: &self.save,
+            frame: self.frame,
             party: &self.party,
             stands: &self.stands,
             people: &self.people,

@@ -102,8 +102,10 @@ impl Function<'_> {
         match takes {
             // A person of the mod's own too.
             "member" if self.name == "position" => "any",
-            "a" | "b" | "c" | "cat" | "count" | "dx" | "dy" | "handle" | "hp" | "i" | "id" | "kind" | "kinds"
-            | "member" | "n" | "sp" | "within"
+            // A number too.
+            "key" if self.name == "random_for" => "any",
+            "a" | "b" | "c" | "cat" | "count" | "dx" | "dy" | "from" | "handle" | "hp" | "i" | "id" | "kind"
+            | "kinds" | "member" | "n" | "sp" | "to" | "within"
                 if self.name != "switch_rule" && self.name != "set_rule" =>
             {
                 "number"

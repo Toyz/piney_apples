@@ -2,7 +2,7 @@
 title: Foes, chests and portals of a mod's own
 status: solid
 volumes: all
-covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, AreaCleared, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, piney_rules::hook::Idol, piney_world::rules::idol, mods/last-portal, mods/guardian
+covers: piney_rules::put (Put, What, Monster, Spot, Point, Stand), piney_rules::hook (FoesChosen, PortalOpened, AreaCleared, Holds), the actions Put, Bring, Foes and Instead, piney_rules::Book (take_puts, stands, nowhere), piney_mods::placing (foe, chest, portal), piney_battle::enemy::entry (EventRegistry drawn_from, Ruled, entry_rows), piney_world::world::encounters, World::rules_encounters, piney_rules::hook::Idol, piney_world::rules::idol, mods/last-portal, mods/guardian, mods/randomizer
 worklog: 810, 843, 883
 ---
 
@@ -136,6 +136,8 @@ end
 ([mods.md](mods.md#the-hooks)); `instead(cat, id)` gives another. The window
 shows that one. One the disc does not have changes nothing.
 
+[mods/randomizer](../../mods/randomizer) changes the foes of every area and what every
+chest holds, by a seed ([mods.md](mods.md#chance)).
 [mods/last-portal](../../mods/last-portal) has a stronger foe come out of a field's last
 portal, and leaves a book where that falls.
 

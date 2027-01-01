@@ -1,0 +1,35 @@
+api = 1
+name = "Randomizer"
+version = "1.0"
+author = "piney apples"
+about = "Chests hold other items and areas have other foes, by a seed that can be handed on: the two functions of chance at work."
+
+[[rule]]
+id = "randomizer"
+name = "Randomizer"
+about = "what a chest, a statue or a broken thing holds is another item of its kind and worth, and each foe of an area another of about its level"
+script = "randomizer.lua"
+
+[[rule.setting]]
+name = "seed"
+label = "Seed"
+help = "all who play with the same one find the same. At 0 each game is given one of its own"
+number = { default = 0, from = 0, to = 99 }
+
+[[rule.setting]]
+name = "items"
+label = "Items"
+help = "change what is found"
+switch = true
+
+[[rule.setting]]
+name = "foes"
+label = "Foes"
+help = "change who is met"
+switch = true
+
+[[rule.setting]]
+name = "levels"
+label = "Levels apart"
+help = "how far a foe's level may be from that of the one it stands for"
+number = { default = 3, from = 0, to = 20 }

@@ -117,11 +117,12 @@ impl Script {
         answers: bool,
         state: &mut State,
     ) -> Result<Done, String> {
-        let known = Arc::new(Known::of(cx));
-        let call = Call { name: name.into(), given, this: self.this(cx, state), known, answers };
+        let known = Arc::new(Known::of(cx, state.dice));
+        let call = Call { name: name.into(), given, this: self.this(cx, state), known: known.clone(), answers };
         let done = self.compiled.call(call).inspect_err(|why| self.tell(name, why))?;
         state.set_saved(&done.saved);
         state.set_run(&done.run);
+        state.dice = *known.dice.lock().unwrap_or_else(PoisonError::into_inner);
         Ok(done)
     }
 

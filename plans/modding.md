@@ -12,7 +12,8 @@ to come, in the order it is built. One worklog entry a step.
 - **Both languages.** What Lua can do Rhai can, with the same names and numbers.
 - **Played again the same.** A script's answers depend on what it is told, its
   saved state and its own files and on nothing else, so save states, the rewind
-  and pad logs hold. No clock, no dice of its own, no files but the mod's.
+  and pad logs hold. No clock, no files but the mod's, and no dice but the port's,
+  which are part of that state (892).
 - **Nothing of the game's in a mod.** A mod says what differs. What is exported to
   work from is the player's own disc's and stays with them.
 - **Off is off.** With a mod off or taken away the game is the game, and a save

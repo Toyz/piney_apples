@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::action::{Action, Note, Way};
 use crate::air::Air;
 use crate::carry::{self, Limit, Room};
+use crate::chance::Dice;
 use crate::harm::{Pace, Share};
 use crate::haven::Beside;
 use crate::healing;
@@ -161,6 +162,8 @@ pub struct State {
     mails: Vec<PortMail>,
     /// What lives on its ranches, by its names for them.
     herds: BTreeMap<String, Herd>,
+    /// Kept as `run` is.
+    pub dice: Dice,
 }
 
 impl State {
@@ -201,8 +204,8 @@ impl State {
     }
 
     /// What it keeps with the save and what only while the game runs.
-    pub(crate) fn values(&self) -> (Json, Json) {
-        (self.saved.clone(), self.run.clone())
+    pub(crate) fn values(&self) -> (Json, Json, Dice) {
+        (self.saved.clone(), self.run.clone(), self.dice)
     }
 
     pub(crate) fn kept(&self) -> (&Json, &[PortMail], &BTreeMap<String, Herd>) {
@@ -216,7 +219,7 @@ impl State {
     }
 
     pub(crate) fn of_kept(saved: Json, mails: Vec<PortMail>, herds: BTreeMap<String, Herd>) -> State {
-        State { saved, run: Json::default(), mails, herds }
+        State { saved, mails, herds, ..State::default() }
     }
 }
 
@@ -291,6 +294,8 @@ pub struct Book {
     /// The word the rules have sent, told on before the hook is over.
     #[serde(skip)]
     signals: VecDeque<SignalSent>,
+    /// The frames since power-on, told each frame.
+    pub frame: u32,
     /// Who is in the party, told each frame in The World.
     pub party: Vec<i32>,
     /// Where they stand, told each frame of play.
@@ -850,6 +855,7 @@ impl Book {
                 volume,
                 on: self.config.is_on(m),
                 save: doing.save,
+                frame: self.frame,
                 party: &self.party,
                 stands: &self.stands,
                 people: &self.people,
@@ -874,9 +880,9 @@ impl Book {
         let volume = doing.volume;
         let known = |member: i32| usize::try_from(member).ok().filter(|&m| m < volume.characters());
         match self.own_action((volume, rule), a.signed(rule), doing.save) {
-            Some(Action::As { rule: called, saved, run, does }) => {
+            Some(Action::As { rule: called, saved, run, dice, does }) => {
                 let state = self.state_mut(&called);
-                (state.saved, state.run) = (saved, run);
+                (state.saved, state.run, state.dice) = (saved, run, dice);
                 does.into_iter().for_each(|a| self.act(&called, a, doing));
             }
             Some(Action::Signal { name, value }) => {
@@ -1095,7 +1101,7 @@ impl Book {
         let carries = |id: &str| crate::find(id).is_some_and(|r| r.manifest().carries);
         self.states.retain(|id, _| carries(id));
         for s in self.states.values_mut() {
-            s.run = Json::default();
+            (s.run, s.dice) = Default::default();
         }
     }
 

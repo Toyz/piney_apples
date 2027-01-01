@@ -21,9 +21,10 @@ use crate::script::{Call, Compiled, Done, LINE, Print, STEPS};
 /// The most memory a rule's interpreter may hold.
 const MEMORY: usize = 16 << 20;
 
-/// What of the libraries is taken out, beside chance (`math.random`), which
-/// a replay would not repeat: ways round the fresh environment, and what
-/// reads or runs other code.
+/// What of the libraries is taken out, beside Lua's own chance
+/// (`math.random`), which a replay would not repeat as it does the port's
+/// `random`: ways round the fresh environment, and what reads or runs other
+/// code.
 const TAKEN_OUT: [&str; 9] =
     ["_G", "getfenv", "setfenv", "loadstring", "load", "require", "collectgarbage", "gcinfo", "newproxy"];
 

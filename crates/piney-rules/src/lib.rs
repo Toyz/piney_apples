@@ -16,6 +16,7 @@ mod areas;
 mod book;
 pub mod bundled;
 pub mod carry;
+pub mod chance;
 mod character;
 mod error;
 pub mod ground;
@@ -222,6 +223,8 @@ pub struct Cx<'a> {
     /// The player's save as it is now. What a rule asks for it gives by an
     /// action, never by a hand of its own.
     pub save: &'a SaveData,
+    /// The frames since power-on.
+    pub frame: u32,
     /// Who is in the party, Kite first, and where each stands; none before a
     /// place is played in.
     pub party: &'a [i32],

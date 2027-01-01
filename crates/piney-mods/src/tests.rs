@@ -31,6 +31,7 @@ use crate::script::Call;
 
 mod again;
 mod begun;
+mod chance;
 mod cheats;
 mod disc;
 mod files;
@@ -122,6 +123,7 @@ fn examples() {
                 "other-schools",
                 "peddler",
                 "pocket-haven",
+                "randomizer",
                 "scarecrow",
                 "scout",
                 "second-wind",
@@ -776,6 +778,7 @@ fn known() -> Known {
         on: true,
         volume: Volume::Inf,
         save: SaveData::new(),
+        frame: 0,
         party: vec![0, 1],
         stands: Vec::new(),
         people: Vec::new(),
@@ -787,6 +790,7 @@ fn known() -> Known {
         config: Config::none_on(),
         others: Arc::default(),
         done: Default::default(),
+        dice: Default::default(),
     }
 }
 
@@ -943,8 +947,8 @@ fn only_the_state_outlasts_a_call() {
     }
 }
 
-/// What is in a script's reach: no file, no other code, no clock, no
-/// chance.
+/// What is in a script's reach: no file, no other code, no clock, no chance
+/// but the port's.
 #[test]
 fn nothing_else_is_in_reach() {
     let f = Folder::new();

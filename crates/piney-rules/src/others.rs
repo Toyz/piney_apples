@@ -62,9 +62,9 @@ impl Others {
         talk.busy = before.busy;
         match done {
             Ok((answer, does)) => {
-                let (saved, run) = state.values();
+                let (saved, run, dice) = state.values();
                 talk.states.insert(id.into(), state);
-                Ok((answer, Action::As { rule: id.into(), saved, run, does }))
+                Ok((answer, Action::As { rule: id.into(), saved, run, dice, does }))
             }
             Err(why) => {
                 talk.states = before.states;

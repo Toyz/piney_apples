@@ -2,8 +2,8 @@
 title: Mods, a player's own rules
 status: solid
 volumes: all
-covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880, 890
+covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::chance (Dice, of_text), piney_rules::register_all, piney_data::home::Places::mods
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880, 890, 892
 ---
 
 # Mods
@@ -92,7 +92,8 @@ told what to do as a fight begins, and to heal: [orders.md](orders.md)), **Suppl
 the START button's menu on the desktop: [menus.md](menus.md#on-the-desktop)), **Last portal** (a stronger foe out of a
 field's last portal, and a book where it falls), **Guardian** (a foe of its own before a dungeon's
 statue, which stays shut until it falls:
-[encounters.md](encounters.md#what-waits-at-the-statue)), **Scout** (someone in Mac Anu who asks for
+[encounters.md](encounters.md#what-waits-at-the-statue)), **Randomizer** (other items in the
+chests and other foes in the areas, by a seed: [below](#chance)), **Scout** (someone in Mac Anu who asks for
 company and shows the way: [people.md](people.md)), **Scarecrow** (someone in the fields with a
 model of their own, who asks riddles: the same page), **Pocket Haven** (Elf's Haven and the
 Recorder's Save in PERSONAL: [counters.md](counters.md#the-games-own-counters)), **Peddler** (a shop and trades of a
@@ -185,7 +186,7 @@ first sets it. That is what makes save states, the rewind and replays work with
 a mod: they take what the rule remembers with them.
 
 A script can do nothing but what is on this page. It cannot open a file, run
-another program, use the network, read the computer's clock or throw dice. One that never
+another program, use the network or read the computer's clock. One that never
 ends, or fills the memory, is stopped. A call that fails does nothing at all, and
 what the rule remembers stays as it was; why is said once, with the file and the
 line, in the game's console (the key above Tab) and in the log
@@ -208,9 +209,10 @@ A line ends after 2000 letters, and after 2000 lines no more are shown.
 | a constant for all functions | `local ORB = 2` at the top | `const ORB = 2;` at the top, then `global::ORB` |
 | a name a table does not have | `nil` | a fault |
 
-In Lua `io`, `os`, `load`, `coroutine`, `math.random` and the like are not
-there; `string`, `table`, `math`, `bit32` and `utf8` are. In Rhai `eval` is
-not.
+In Lua `io`, `os`, `load`, `coroutine` and the like are not there; `string`,
+`table`, `math`, `bit32` and `utf8` are, but for `math.random`: the port's own
+`random` stands for it in both languages ([Chance](#chance)). In Rhai `eval` is not
+there.
 
 ## A mod of several files
 
@@ -509,8 +511,90 @@ which comes after that ([menus.md](menus.md#rows-of-the-moment)).
 | `word(text)` | a keyword's number by its words on this disc, as `word("Quiet")`; nothing when it has none such |
 | `word_text(n)` | the other way round |
 | `row(place)` | the number of a row that a mod's tables have added by a name, as `row("area.words.lantern")`; nothing when no mod in use has added it. It is another with other mods in use, so ask each time and keep the name ([tables.md](tables.md#a-row-by-a-name)) |
-| `event_over(n)` | whether an event of the story is over, by its number |
+| `event_over(n)` | whether an event of the story is over, by its number ([below](#the-storys-events)) |
+| `random(from, to)` | a whole number from `from` to `to`, both among them, each as likely as the others and another at each call ([below](#chance)) |
+| `random_for(key, from, to)` | the one that goes with `key`, a text or a whole number: always the same for the same three ([below](#chance)) |
 | `game_table(place)` | what stands at a place of the game's tables, the mods' changes in it: `game_table("battle.enemies.12.param.max_hp")` a number, `game_table("battle.item_r.0")` a table, nothing for a place there is not. `*` is every row: `game_table("battle.enemies.*.param.base")` is a list of that part of each. [tables.md](tables.md) has the places, and a row with a name is there by it; 10,000 values at once are the most |
+
+### The story's events
+
+They go by numbers, here and in `story_ended`:
+
+| volume | the story | the side stories |
+| --- | --- | --- |
+| Infection | 1 to 31 | 50 to 62 |
+| Mutation | 101 to 116 | 150 to 168 |
+| Outbreak | 201 to 219 | 250 to 271 |
+| Quarantine | 301 to 315 | 350 to 360 |
+
+401 to 455 are the members' mails. Some numbers are not in use, as 5 to 9. To learn which is which,
+have a rule say so as each ends, `function story_ended(e) print(e.event) end`, or begin the
+game at one: `story 11` at the console, and `story` alone lists those it can begin at.
+
+With `event_over(n)` something of a mod's can wait for its time: a row of a menu that is
+grey until then, as in [classes.md](classes.md#a-class-that-has-to-be-earned).
+
+### Chance
+
+A script has two functions for it.
+
+**`random(from, to)`** throws: another number at each call.
+
+```lua
+-- One fight in four begins with a blessing.
+function fight_began(e)
+    if random(1, 4) == 1 then
+        heal(0, 50, 0)
+    end
+end
+```
+
+Each rule has dice of its own, and the game has others: a rule that throws changes
+nothing of what the game draws, nor what another rule does. A new game, and each load,
+begins with other throws. A replay, a save state and the rewind repeat them, so winding
+back and doing the same again brings the same.
+
+**`random_for(key, from, to)`** looks up: the same number for the same key each time, in
+any game, on any computer and in any later version. That is what a **randomizer** wants.
+With a seed in the key, all that is changed follows from the seed: nothing of it has to
+be kept, and two players with one seed have the same changes.
+
+```lua
+-- A drink or a potion from a chest is another one, always the same in this game. The
+-- recovery items are 0 to 23.
+function item_shown(e)
+    this.saved = this.saved or { seed = random(1, 9999) }
+    if e.from == "Chest" and e.item.cat == 10 then
+        local key = this.saved.seed .. " drink " .. e.item.id
+        instead(10, random_for(key, 0, 23))
+    end
+end
+```
+
+Say in the key what it is for, as `drink` here: two questions with the same key and the
+same range have the same answer, in two mods as well.
+
+To put a list in another order, go through it from its end and swap each with one before
+it or with itself:
+
+```lua
+for i = #list, 2, -1 do
+    local j = random_for(seed .. " order " .. i, 1, i)
+    list[i], list[j] = list[j], list[i]
+end
+```
+
+[mods/randomizer](../../mods/randomizer) changes what is found in chests and who is met in
+an area, by a seed that can be set or is thrown for each game. What else can be changed
+the same way: what a shop sells (`shop_listed`), what three keywords make (`area_made`),
+what a foe is (`foe_met`), which music plays (`music_chosen`).
+
+The tables have rows the game never uses, some without a name. So the mod draws from the
+game's own lists and not from all there is: `battle.enemy_lists` for the foes of its areas,
+and `fieldui.item_box_list` and those like it for what its chests and statues hold, each
+item there as its category times 65536 and its number.
+
+A throw outside of a hook's function is a fault, as is a range with nothing in it.
 
 ## A mail
 
@@ -631,7 +715,9 @@ settings. A mod's rules are registered all or none (`register_all`).
   until the game ends, as every rule does.
 - **`questions.rs`** has a function for each thing a script can ask, answered from a
   copy of the save made for the call, and from the tables; and by another rule, for
-  `call_rule`.
+  `call_rule`. `random` throws the rule's dice (`piney_rules::chance::Dice`), which are in
+  its `State` beside `run` and begin, at the first throw, from the rule's id and the
+  frames since power-on. `random_for` is the BLAKE3 hash of its key.
 - **`tables.rs`** reads the `tables` folder and puts it in use (`piney_data::edits`).
 - **`moves.rs`** reads the `moves` folder; `piney_game::moves` makes the clips of it.
 - **`disc.rs`** has the files of the `disc` folder, each looked over as the game reads the

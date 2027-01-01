@@ -72,6 +72,7 @@ impl Session {
     /// is told the voice as it starts).
     pub(super) fn configure_states(&mut self) {
         let (c, voice, hands, volume) = (&self.rules, self.options.voice, &self.hands, self.env.volume);
+        let frame = self.sys_frames;
         let replaced = std::mem::take(&mut self.replaced);
         let set = |s: &mut SaveState| {
             s.rules.configure(c);
@@ -79,6 +80,7 @@ impl Session {
                 s.rules.rules_replaced();
             }
             s.rules.settle(&mut s.save);
+            s.rules.frame = frame;
             s.voice = voice;
             s.signs = Signs::of(&s.rules, hands, volume);
         };

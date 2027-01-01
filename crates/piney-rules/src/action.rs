@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::air::Air;
 use crate::book::Json;
 use crate::carry::Limit;
+use crate::chance::Dice;
 use crate::harm::{Fighter, Pace, Share};
 use crate::healing;
 use crate::hook::{Button, Carried, Music, PartyOrder, Sought, Ware};
@@ -59,6 +60,7 @@ pub enum Action {
         rule: String,
         saved: Json,
         run: Json,
+        dice: Dice,
         does: Vec<Action>,
     },
     /// [`crate::Rule::migrate`] only: a mail an older port left in the

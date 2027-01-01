@@ -51,6 +51,50 @@ save: say them at `settings_changed`.
 `mods/other-schools` does it with a row in PERSONAL, **Class**: he is made one of any, moves as they do,
 and has the weapon back that he had as one before.
 
+## A class that has to be earned
+
+A part of the story can open a class: `event_over(n)` says whether it is over
+([mods.md](mods.md#the-storys-events)), and a row that is `grey` cannot be chosen.
+
+```lua
+-- The event each waits for. A class that is not here is open from the start.
+local WAITS = { heavy_blade = 11, long_arm = 14 }
+local NAMES = { heavy_blade = "Heavy Blade", blademaster = "Blademaster", long_arm = "Long Arm" }
+local ORDER = { "blademaster", "heavy_blade", "long_arm" }
+
+function menu_opened(e)
+    if e.menu == "Personal" then
+        add_row({ text = "Class", help = "What Kite has learned to be." })
+    end
+end
+
+function menu_answered(e)
+    if e.menu == "Personal" then
+        local rows = {}
+        for i, class in ORDER do
+            local shut = WAITS[class] ~= nil and not event_over(WAITS[class])
+            rows[i] = { text = NAMES[class], value = class, grey = shut }
+        end
+        menu({ name = "class", title = "Class", rows = rows })
+    elseif e.value then
+        set_class(0, e.value, nil)
+    end
+end
+
+-- Told once, as it opens.
+function story_ended(e)
+    for _, class in ORDER do
+        if WAITS[class] == e.event then
+            note("Kite can be a " .. NAMES[class] .. " now.")
+        end
+    end
+end
+```
+
+These are Infection's events: in the next volume the numbers are others. Give each class one
+of every volume's, or keep in `this.saved` what has been opened, with `carries = true` in the
+rule's manifest so that it goes on with a save carried over.
+
 ## For the port
 
 - The class is `ccSpcParam.job`, a short at +0xd8 of a character's record. The game writes it once, with
