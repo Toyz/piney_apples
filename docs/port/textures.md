@@ -3,7 +3,7 @@ title: Textures of your own, and sharper ones
 status: solid
 volumes: all
 covers: piney_render::packs (Pictures, Packs, Shown, picture_name, pictures_of), piney_render::enlarged, piney_render::letters (Letter, Line, Text, Letters), piney_desktop::draw::kanji::Fonts::sheets, piney_render::Paint (a rule's recolouring), piney_render::canvas pictures (Makers), piney_data::texture::crc, piney_game::extra::export (--export-textures), piney_game::extra::convert (--convert-textures), the mod_textures and enlarge_textures settings rows, piney_mods::Mod::textures
-worklog: 775, 776, 777, 781, 788, 844
+worklog: 775, 776, 777, 781, 788, 844, 893
 ---
 
 # Textures of your own, and sharper ones
@@ -131,8 +131,26 @@ Draw over them:
   of that sheet, `_1` and `_2` are the port's own, with accents and Cyrillic, for
   [translations](text.md#letters-of-the-ports-own).
 
-The menus' buttons and some headings have their letters in a texture,
-`TEX_xasc00` and others, which go by [their own names](#what-a-picture-is-called).
+**The numbers are in none of these.** Prices, levels, HP and SP, what a blow does: the game cuts
+them out of a texture, `TEX_xasc00`, which the export calls `TEX_xasc00.4a6e0736.png` and which
+goes by [its own name](#what-a-picture-is-called) as any other. America's four discs have the same
+one. Japan's have their own, laid out alike (the first without the 14 x 16 set), so a sheet called
+`TEX_xasc00.png` serves all eight.
+It is 256 x 256 and has four sets of letters, each letter in a cell of its own:
+
+| the first cell, from the top left | its cells | in a row | where the game uses them |
+| --- | --- | --- | --- |
+| 0, 0 | 12 x 16 | 16 | the numbers of the menus: prices, counts, levels, EXP, GP, the stats |
+| 128, 96 | 10 x 12 | 12 | HP and SP, those of the target too |
+| 192, 0 | 14 x 16 | 4 | what rises over a head: damage, MISS, EXP, LEVEL UP |
+| 128, 168 | 8 x 12 | 16 | the pause |
+
+Draw it over at any size, four times say, and leave every cell where it is. A cell is always
+drawn in its full width, so the numbers stand as far apart as in the game. They are white here
+too, and the game colours them.
+
+The signs of the menus' buttons and some headings are parts of other textures, those with the
+windows.
 
 ## A pack made for PCSX2
 
@@ -169,8 +187,8 @@ picture is a texture made larger, with its colours nearly as they were.
 - Which way up a pack is, and whether 128 or 255 is opaque in it, is worked out.
 - What a pack changes that is no texture of the disc's stays the game's. The text
   is none: such a pack has no letters, since the emulator meets each line as a
-  picture of its own. **Sharper textures** draws them finer, or
-  [a sheet](#letters) of your own.
+  picture of its own. The published one has no picture for the
+  [numbers](#letters) either. **Sharper textures** draws both finer, or sheets of your own do.
 - Enlarging a texture with several signs on it smears one over the edge of the
   next. The game's 2D pictures are read half a texel of the original's inside
   each sign for that, two pixels of a picture four times the size. A thin line

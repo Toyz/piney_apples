@@ -3,7 +3,7 @@ title: Mods, a player's own rules
 status: solid
 volumes: all
 covers: crates/piney-mods (load, load_to_show, loaded, reload, Watch, begin, write_names, switch, switched_off, Mod, Fault, API, TEXTURES, SOUNDS, TEXT, TABLES, MODELS), mods/ (the example mods), piney_rules::Character, piney_rules::chance (Dice, of_text), piney_rules::register_all, piney_data::home::Places::mods
-worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880, 890, 892
+worklog: 658, 774, 775, 778, 779, 780, 781, 782, 791, 794, 795, 796, 797, 798, 799, 800, 801, 802, 805, 806, 807, 808, 827, 830, 840, 841, 842, 845, 846, 847, 848, 849, 850, 852, 853, 854, 857, 861, 862, 865, 866, 867, 868, 869, 880, 890, 892, 893
 ---
 
 # Mods
@@ -353,10 +353,15 @@ word:
 - **A mark**: `{ what = "Thing", object, row, floor, block, at }`, `"StairsUp"` or
   `"StairsDown"`. A mark's `what` is only there for a thing: ask
   `mark.what == "Thing"` in Lua, `type_of(mark) == "map"` in Rhai.
-- **A thing**: `object` is `"Portal"` or `"Gimmick"` (a chest, a food, a statue);
-  `row` tells which, for a gimmick 0 a chest, 1 a chest with a trap, 20 a spring,
-  38 to 43 a Gott statue and 44 a Zeit statue; `at` is where, x and y, each read with `coord`:
-  `coord(thing.at[1])`.
+- **A thing**: `object` is `"Portal"` or `"Gimmick"`, which is all else the game puts there;
+  `row` tells which; `at` is where, x and y, each read with `coord`: `coord(thing.at[1])`.
+  A gimmick's row is 0 for a chest, 1 a chest with a trap, 2 to 5 and 7 to 14 something to
+  break, 6 a Virus Crystal, 17 a symbol in a dungeon of the story, 18 one in a field or in the
+  dungeon of a lake, 19 the warning before a boss's room, 20 a spring, 21 the swirl at a
+  dungeon's entrance, 22 to 37 a food, 38 to 43 a Gott statue and 44 a Zeit statue. It is the
+  same on every disc, and the names are in the game's tables ([tables.md](tables.md)):
+  `game_table("battle.gimmicks.18.param.base.name")` is `"Symbol"`. One that has been used is no
+  longer among those `standing`, and the things to break in a room are in `breakables` instead.
 - **A target**: `{ what = "Object", kind, row, trap }`, `{ what = "Member", value }`,
   `{ what = "Npc", value }`, `{ what = "Person", rule, who }` for someone a mod has put
   there ([people.md](people.md)), `{ what = "Spot", rule, who }` for a spot, `{ what = "Foe", boss, row }` or
